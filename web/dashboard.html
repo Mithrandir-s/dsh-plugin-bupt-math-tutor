@@ -702,6 +702,8 @@ function renderVersion(v) {
   const list = $('#verList'), src = $('#verSrc');
   if (!v) { title.textContent = '版本信息不可用'; return; }
   const hasNew = v.latest && v.upToDate === false;
+  window.__hasNew = !!hasNew;
+  window.__latest = v.latest || '';
   icon.className = 'vericon' + (hasNew ? ' new' : ' ok');
   icon.textContent = hasNew ? '↓' : '✓';
   if (hasNew) {
@@ -728,6 +730,7 @@ function renderVersion(v) {
     });
   });
   src.textContent = '来源信息：' + (v.source.repo || '') + ' · 索引 ' + (v.source.indexUrl || '') + ' · 许可证 ' + (v.source.license || '');
+  refreshUpdateButton();
 }
 /* ---------- 插件市场更新 API（dshmarket 提供的同源更新接口，v1） ---------- */
 const PKG_NAME = 'dsh-plugin-bupt-math-tutor';
@@ -758,12 +761,20 @@ async function marketCheck() {
   }
 }
 
-function applyMarket(m) {
+/**
+ * 统一决定「一键更新」按钮：只要能确定有新版本就露出。
+ * 两个来源：市场接口（知道具体装什么）和索引自检（只知道版本号）。
+ * 市场接口不可用时按钮照样显示——点了会走 force 更新，失败再提示去插件页。
+ */
+function refreshUpdateButton() {
   const btn = $('#verUpdate');
   if (!btn) return;
-  if (!m || !m.updatable) { btn.hidden = true; return; }
-  const p = m.pkg || {};
-  const latest = p.latestVersion || p.targetVersion || '';
+  if (btn.textContent === '重启 Harness') return;
+  const m = window.__market;
+  const marketLatest = m && m.updatable ? (m.pkg && (m.pkg.latestVersion || m.pkg.targetVersion) || '') : '';
+  const latest = marketLatest || window.__latest || '';
+  const hasNew = !!marketLatest || !!window.__hasNew;
+  if (!hasNew) { btn.hidden = true; return; }
   btn.hidden = false;
   btn.disabled = false;
   btn.textContent = latest ? '一键更新到 v' + latest : '一键更新';
@@ -774,9 +785,13 @@ function applyMarket(m) {
   if (title && latest) title.innerHTML = '可更新到 <b>v' + esc(latest) + '</b>';
 }
 
+function applyMarket(m) {
+  window.__market = m;
+  refreshUpdateButton();
+}
+
 async function marketSync() {
   const m = await marketCheck();
-  window.__market = m;
   applyMarket(m);
 }
 
@@ -797,14 +812,19 @@ async function doMarketUpdate() {
   const old = btn.textContent;
   btn.disabled = true;
   btn.textContent = '更新中…';
+  const callUpdate = async (force) => marketCall('/dsh-market/api/v1/updates', {
+    method: 'POST',
+    body: JSON.stringify(force ? { packageName: PKG_NAME, force: true } : { packageName: PKG_NAME }),
+  });
   try {
     let r;
     try {
-      r = await marketCall('/dsh-market/api/v1/updates', { method: 'POST', body: JSON.stringify({ packageName: PKG_NAME }) });
+      r = await callUpdate(false);
     } catch (e) {
       const code = (e.body && (e.body.code || (e.body.operation && e.body.operation.failureCode))) || '';
-      if (code === 'RELEASE_TOO_FRESH' || code === 'VERSION_UNCHANGED') {
-        r = await marketCall('/dsh-market/api/v1/updates', { method: 'POST', body: JSON.stringify({ packageName: PKG_NAME, force: true }) });
+      if (code === 'RELEASE_TOO_FRESH' || code === 'VERSION_UNCHANGED' || !window.__market || !window.__market.updatable) {
+        // 市场没登记「可更新」也照样强制试一次：git 源的版本判定偶尔掉队。
+        r = await callUpdate(true);
       } else {
         throw e;
       }
@@ -814,7 +834,7 @@ async function doMarketUpdate() {
     const op = await pollOperation(id, function (o) { btn.textContent = '更新中… ' + (o.state || ''); });
     if ((op.state || op.status) !== 'succeeded') throw new Error(op.message || ('更新失败（' + (op.state || 'unknown') + '）'));
     btn.textContent = '已更新，重启生效';
-    toast('已更新到 v' + ((op.installedVersion || '') + '，重启 Harness 后生效'));
+    toast('已更新到 v' + ((op.installedVersion || window.__latest || '') + '，重启 Harness 后生效'));
     const cap = (window.__market && window.__market.cap) || {};
     if (cap.restart && cap.restart.supported) {
       btn.textContent = '重启 Harness';
@@ -833,12 +853,28 @@ async function doMarketUpdate() {
   } catch (e) {
     btn.disabled = false;
     btn.textContent = old;
-    toast('更新失败：' + ((e && e.message) || e));
+    const idx = (window.__curVersionInfo && window.__curVersionInfo.source && window.__curVersionInfo.source.indexUrl) || '';
+    toast('自动更新没成功：' + ((e && e.message) || e) + '。可到「插件 → 发现」点更新（索引源：' + idx + '）');
   }
 }
 
 async function loadVersion() {
-  try { const v = await api('version'); window.__curVersion = v.current; renderVersion(v); } catch (e) { renderVersion(null); }
+  try {
+    const v = await api('version');
+    window.__curVersion = v.current;
+    window.__curVersionInfo = v;
+    renderVersion(v);
+  } catch (e) { renderVersion(null); }
+}
+/** 静默自检：打开面板就向索引问一次，有新版本直接露按钮，不需要用户先点「重新检查」。 */
+async function autoCheck() {
+  try {
+    const r = await api('version/check', { method: 'POST' });
+    window.__curVersion = r.current;
+    window.__curVersionInfo = r;
+    renderVersion(r);
+  } catch (e) {}
+  marketSync();
 }
 async function checkVersion() {
   const btn = $('#verCheck');
@@ -848,6 +884,7 @@ async function checkVersion() {
   try {
     const r = await api('version/check', { method: 'POST' });
     window.__curVersion = r.current;
+    window.__curVersionInfo = r;
     renderVersion(r);
     marketSync();
     toast(r.ok ? (r.upToDate === false ? '发现新版本 v' + r.latest : '已是最新版本') : '检查失败：' + (r.error || ''));
@@ -865,8 +902,7 @@ $('#verFold').addEventListener('click', function () {
   this.textContent = open ? '收起 ˄' : '展开 ˅';
 });
 $('#verCheck').addEventListener('click', checkVersion);
-loadVersion();
-marketSync();
+loadVersion().then(autoCheck);
 setInterval(function () { if (!document.hidden) marketSync(); }, 10 * 60 * 1000);
 </script>
 </body>

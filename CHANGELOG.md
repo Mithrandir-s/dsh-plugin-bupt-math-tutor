@@ -4,6 +4,14 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [2.7.4] - 2026-12-04
+
+### 修复
+- 「一键更新」按钮不出现：版本自检改用 GitHub Pages 索引（jsDelivr 的分支缓存会返回旧索引，让面板误判「已是最新」），请求带时间戳破缓存，Pages 不通时自动回退 jsDelivr。
+- 打开面板即静默自检一次，不必先点「重新检查」。
+- 市场接口没登记「可更新」时按钮也会露出，点击走 force 更新；仍失败则提示索引地址，方便手动更新。
+- 插件页「无法读取详细介绍」：locale 不再声明 `meta.detail`（该字段要回源拉取详情文件，国内直连 GitHub 常失败），简介改由 `meta.description` 直接显示，短且不报错。
+
 ## [2.7.3] - 2026-12-04
 
 ### 新增
