@@ -188,3 +188,8 @@ node _tools/hub.mjs --users "…\北邮数学答疑---应用版\用户" --port 8
 
 - 绑定卡改为原生 React 渲染（不依赖 iframe），`conversation.view` 与 `settings.section` 两处都能直接绑定。
 - 面板服务不可达时显示明确提示，便于排查。
+
+### 2.7.0（2026-12-04）
+
+- 更新日志页新增「版本」卡：当前版本 / 最新版本 / 上次检查时间 / 来源信息，支持一键「重新检查」。
+- 新增 `/__bupt-math/api/version` 与 `/__bupt-math/api/version/check` 两个接口，检查结果缓存在 `<数据目录>/version-check.json`。
