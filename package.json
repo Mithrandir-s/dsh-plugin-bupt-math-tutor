@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-bupt-math-tutor",
-  "version": "2.9.1",
-  "description": "北邮数学答疑：一人一库的数学 agent 插件。学生用「用户名 + 密码」登录（uid 由用户名派生，密码只存校验值），换设备/换对话都能接上同一份学习档案；每轮至少给 3 道题。内置 5874 道北邮/考研/竞赛真题，带学习档案面板、学习足迹、每日训练、错题本、跨对话回忆与「同学易错点」互助提醒。",
+  "version": "3.0.0",
+  "description": "两个别处没有的能力：①「昵称 + 密码」认人——换电脑、换账号、开新对话都接回同一份学习档案；②脱敏互助——同意后只把课程/知识点/卡点交给开发者，GitHub 上只有代号（不愿分享就一条不传）。内置 5874 道真题，每轮至少 3 道题。",
   "type": "module",
   "license": "MIT",
   "author": "BUPT Math Tutor",
@@ -41,7 +41,8 @@
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
-    "PUBLISH.md"
+    "PUBLISH.md",
+    "SECURITY.md"
   ],
   "dsh": {
     "bundle": {

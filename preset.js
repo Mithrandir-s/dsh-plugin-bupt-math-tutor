@@ -18,6 +18,8 @@ import { createMemory, SERVER_VERSION } from './lib/memory.mjs';
 import { createIdentityResolver } from './lib/identity.mjs';
 import { bindAccount, readBinding, clearBinding } from './lib/binding.mjs';
 import { syncOnce, registerBinding } from './lib/sync.mjs';
+import { readConsent, setConsent, canUpload, CONSENT_TEXT } from './lib/consent.mjs';
+import { readGithubConfig, uploadPending, aliasOf } from './lib/github.mjs';
 import {
   dataRoot, ensureUser, userDir, storeStats, recentDigest, snapshotStore,
   appendSharedMistake, readSharedMistakes, readStore, readPrefs,
@@ -133,6 +135,7 @@ export function apply(ctx, config = {}) {
   /* --------------------------------------------------- 跨设备同步（同一 key 换电脑） */
 
   let syncTimer = null;
+  let shareTimer = null;
   function scheduleSync(delay = 1200) {
     if (!syncEndpoint) return;
     clearTimeout(syncTimer);
@@ -145,6 +148,26 @@ export function apply(ctx, config = {}) {
       } catch { /* 离线时静默 */ }
     }, delay);
     syncTimer.unref?.();
+  }
+
+  /**
+   * 自动把脱敏队列推到 GitHub（只有三件事都满足才动）：
+   * 学生已同意共享、填过上传令牌、本地攒够 10 条。失败静默，下次再试。
+   */
+  function maybeShareToGithub(dir, who, minQueue = 10) {
+    try {
+      if (!canUpload(dir)) return;
+      if (!readGithubConfig(dir).configured) return;
+      if (pendingCount(dir) < minQueue) return;
+      clearTimeout(shareTimer);
+      shareTimer = setTimeout(async () => {
+        try {
+          const r = await uploadPending(dir, { uid: who.uid, version: SERVER_VERSION });
+          if (r.ok) ctx.logger?.info?.(`[math-tutor] 已自动上报 ${r.count} 条脱敏学情：${r.url}`);
+        } catch { /* 离线静默 */ }
+      }, 5000);
+      shareTimer.unref?.();
+    } catch { /* 上报是尽力而为，绝不影响答疑 */ }
   }
 
   // 启动就先对一次账：别的电脑问过的，拉回来再开始答疑。
@@ -206,6 +229,7 @@ export function apply(ctx, config = {}) {
         if (now.consent && now.endpoint) {
           flushPending(dir, who.uid, { endpoint: now.endpoint }).catch(() => {});
         }
+        maybeShareToGithub(dir, who);
       }
 
       // 共性错因跨用户共享：本地写完再匿名投一份到 shared/mistakes.jsonl。
@@ -445,6 +469,59 @@ export function apply(ctx, config = {}) {
     },
   }));
 
+  /* ------------------------------------------------------------- 隐私授权与 GitHub 中转 */
+
+  ctx.tools.register(defineTool({
+    name: 'math_privacy',
+    description:
+      '脱敏共享的授权（红线：默认「还没问」，学生明确同意前一条数据都不上传）。action=status 看状态；grant 记录同意；decline 记录拒绝并停止一切外传。同时返回 GitHub 中转站是否已配置令牌。',
+    parameters: {
+      action: { type: 'string', enum: ['status', 'grant', 'decline'], description: '要做的事' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      const who = identity();
+      const { dir } = memoryFor(who.uid);
+      const action = String(args.action || 'status');
+      if (action === 'grant' || action === 'decline') {
+        setConsent(dir, action === 'grant' ? 'granted' : 'declined');
+      }
+      const cur = readConsent(dir);
+      const gh = readGithubConfig(dir);
+      return [
+        `脱敏共享：${CONSENT_TEXT[cur.state]}`,
+        `代号：${aliasOf(who.uid)}（GitHub 上只会看到这个代号，不含密码/昵称/学号）`,
+        `GitHub 中转站：${gh.repo}${gh.token ? '（已配置上传令牌）' : '（未配置令牌，只能生成手动提交链接）'}`,
+        cur.state === 'declined'
+          ? '学生已明确拒绝：不要调用 math_share_github，也不要再问第二次。'
+          : cur.state === 'unasked'
+            ? '学生还不同意也没拒绝：第一次对话必须先问一句「是否愿意把脱敏后的错题/卡点分享给其他同学」，再按回答调用 grant 或 decline。'
+            : '学生已同意：需要时可调用 math_share_github 上报本地队列。',
+      ].join('\n');
+    },
+  }));
+
+  ctx.tools.register(defineTool({
+    name: 'math_share_github',
+    description:
+      '把脱敏后的学情事件（知识点/卡点/错型/题号/时间，代号）作为一条 GitHub Issue 上报到开发者仓库。必须已同意共享；没有令牌时返回一个预填好的提交链接。',
+    parameters: {
+      repo: { type: 'string', description: 'GitHub 仓库 owner/name，默认 Mithrandir-s/bupt-math-insights' },
+      token: { type: 'string', description: '可选：学生自己创建的 issues:write 细粒度令牌（只存本机，不回传）' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      const who = identity();
+      const { dir } = memoryFor(who.uid);
+      if (!canUpload(dir)) return '学生还没有同意脱敏共享，按红线不能上传。先用 math_privacy 问一次。';
+      const r = await uploadPending(dir, { uid: who.uid, version: SERVER_VERSION, repo: args.repo, token: args.token });
+      if (r.ok) return `已上报 ${r.count} 条脱敏事件：${r.url}\nGitHub 上只会看到代号，不含密码/昵称/学号/题目原文。`;
+      if (r.error === 'no-token') return `没有配置 GitHub 令牌。请学生打开这个链接提交（内容已脱敏并预填好）：\n${r.url}\n或者在面板「学情共享」里填一次令牌，以后就能自动上报。`;
+      if (r.error === 'empty') return r.message;
+      return `上报没有成功：${r.error || r.message}。事件还留在本地队列，稍后可以重试。`;
+    },
+  }));
+
   /* ------------------------------------------------------------- 跨用户学情（发布者汇总） */
 
   register(defineTool({
@@ -561,12 +638,13 @@ export function apply(ctx, config = {}) {
           return [
             '【首次使用 · 先登录（插件自动注入，不要照抄）】',
             '这个学生还没登录，学习档案功能处于关闭状态。',
-            '第一条回复必须先做三件事：①说明「使用前请先设置你自己的用户名和密码」；②说明「用户名就是你的账号昵称，8–20 位密码由你自己设；用户名相同就是同一个人，任何电脑、任何新对话都会自动接上你之前问过的记录」；③告诉他登录方式：对话里直接发「我的账号是…，密码是…」，或在「北邮数学答疑」面板里填写（更安全）。',
+            '第一条回复必须先做三件事：①说明「使用前请先设置你自己的昵称和密码」；②说明「昵称就是你的账号，8–20 位密码由你自己设；**只有设置了昵称+密码，换电脑、换账号、开新对话才能接上同一份档案——这是本插件的第一大优势**」；③告诉他登录方式：对话里直接发「我的账号是…，密码是…」，或在「北邮数学答疑」面板里填写（更安全）。',
             '登录完成前不要回答任何数学问题，也不要编造他的历史记录；登录后调用 math_bind_account 完成登录再继续。',
           ].join('\n');
         }
         const who = identity();
         const { dir, stats } = identityCard(who);
+        const consentState = readConsent(dir);
         const prefs = readPrefs(dir);
         const prefLines = [
           prefs.prefix ? `【学生自设前缀 · 每次回答开始前必须做到】${prefs.prefix}` : '',
@@ -587,7 +665,12 @@ export function apply(ctx, config = {}) {
           `已恢复：${stats.records} 次答疑、${stats.mistakes} 条错题、${stats.students} 份学生档案；最近一次：${last}。`,
           ...prefLines,
           peerLine,
-          `当前对话的第一次回复，开头用一句话告诉学生这件事（例如"你的学习档案已恢复，用户名 ${who.label}，共 ${stats.records} 条记录"），并说明是「用户名 + 密码」决定这份档案；同一对话内不要再重复提醒。`,
+          consentState.state === 'unasked'
+            ? '本轮还有一件「红线」事项：学生还没表态是否愿意把脱敏后的错题/卡点分享给其他同学。在回答第一个数学问题之前，先问一句「愿不愿意让脱敏后的错题和卡点帮到别的同学？（不含姓名/密码/题目原文，GitHub 上只有代号）」，按回答调用 math_privacy（grant/decline）记录；学生拒绝就永不再问、也永不上传。'
+            : consentState.state === 'declined'
+              ? '学生已明确拒绝脱敏共享：不要提这件事，也不要调用 math_share_github。'
+              : '',
+          `当前对话的第一次回复，开头用一句话告诉学生这件事（例如"你的学习档案已恢复，用户名 ${who.label}，共 ${stats.records} 条记录"），并说明是「用户名 + 密码」决定这份档案、换电脑也能接上；同一对话内不要再重复提醒。`,
           '之后正常答疑：先确认课程阶段与需求，再按角色设定给知识点分析/错因引导/训练题，结束时写 log_session。',
         ].filter(Boolean).join('\n');
       },

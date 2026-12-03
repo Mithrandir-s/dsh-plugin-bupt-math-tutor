@@ -249,6 +249,10 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
   .verrow .ghost { background: transparent; border: 1px solid rgba(148,163,184,.3); color: inherit; border-radius: 9px; padding: 4px 12px; font-size: 12px; cursor: pointer; }
   .versrc { padding: 10px 16px 13px; font-size: 11px; opacity: .42; line-height: 1.5; word-break: break-all; }
   .vercard .ghost#verCheck { background: transparent; border: 1px solid rgba(148,163,184,.3); color: inherit; border-radius: 9px; padding: 5px 12px; font-size: 12px; cursor: pointer; }
+  .card.hero{background:linear-gradient(135deg,rgba(34,197,94,.13),rgba(59,130,246,.10) 55%,rgba(168,85,247,.10));border:1px solid rgba(59,130,246,.28)}
+  .heroTitle{font-size:15px;font-weight:650;margin-bottom:6px;color:#fff}
+  .card.hero .sub{line-height:1.75}
+  .card.hero b#heroAlias{color:#86efac}
 </style>
 </head>
 <body>
@@ -319,6 +323,20 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
   </section>
 
   <section id="view-overview">
+    <div class="card hero">
+      <h2 style="margin-top:0">这个插件只做两件别人做不到的事</h2>
+      <div class="cols" style="gap:14px">
+        <div>
+          <div class="heroTitle">① 昵称 + 密码：一个档案，跟着你走</div>
+          <div class="sub">设置昵称和密码后，无论换电脑、换账号、开多少个新对话，都接得上同一份档案——问过什么、卡在哪、错过什么、喜欢什么讲法，全部还在。这就是为什么第一步必须先设昵称和密码。</div>
+        </div>
+        <div>
+          <div class="heroTitle">② 脱敏互助：你的错题，帮到下一个同学</div>
+          <div class="sub">同意后只上传「课程 / 知识点 / 卡点 / 错型 / 题号 / 时间」，GitHub 上只有代号 <b id="heroAlias">U-XXXXXX</b>，不含密码、昵称、学号、题目原文。<b>不同意就一条都不传</b>，随时可以在「个性设置」里改。</div>
+        </div>
+      </div>
+      <div class="sub" style="margin-top:10px" id="heroConsent"></div>
+    </div>
     <div class="cols">
       <div class="card">
         <h2>薄弱考点（掌握度从低到高）</h2>
@@ -412,6 +430,28 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
           <button class="primary" id="savePrefs">保存到我的档案</button>
           <span class="sub" id="prefNote"></span>
         </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2 style="margin-top:0">脱敏互助：你愿意帮到别的同学吗？</h2>
+      <div class="sub">只上传「课程 / 知识点 / 卡点 / 错型 / 题号 / 时间」，GitHub 上只有代号；<b>不同意就一条都不传</b>。这是红线，随时可以改。</div>
+      <div class="sub" style="margin-top:6px">当前状态：<b id="consentState">…</b></div>
+      <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+        <button class="primary" id="consentYes">我愿意（脱敏后）</button>
+        <button class="ghost" id="consentNo">不愿意，一条都别传</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2 style="margin-top:0">GitHub 中转站（可选）</h2>
+      <div class="sub">填一次上传令牌，以后脱敏事件自动变成开发者仓库里的一条 Issue；不填也能用——点「生成提交链接」手动提交，内容同样已脱敏。</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+        <input id="ghRepo" placeholder="owner/repo，默认 Mithrandir-s/bupt-math-insights" style="flex:1 1 300px;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.55);color:inherit;font-size:13px">
+        <input id="ghToken" type="password" placeholder="issues:write 细粒度令牌（只存本机）" style="flex:1 1 260px;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.55);color:inherit;font-size:13px">
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+        <button class="primary" id="ghSave">保存</button>
+        <button class="ghost" id="ghUpload">上报本地队列</button>
+        <span class="sub" id="ghNote"></span>
       </div>
     </div>
   </section>
@@ -693,6 +733,8 @@ async function load(keepQuiz) {
   renderRecent(s);
   renderChips(s);
   renderShare(s);
+  if ($('#heroAlias')) $('#heroAlias').textContent = (s.github && s.github.alias) || 'U-XXXXXX';
+  if ($('#heroConsent')) $('#heroConsent').textContent = '当前：' + (s.consent ? s.consent.text : '还没问过学生');
   if (!keepQuiz) $('#quizBox').innerHTML = '';
   const [m, u, hist] = await Promise.all([api('mistakes'), api('updates'), api('history')]);
   renderMistakes(m);
@@ -765,10 +807,69 @@ $('#savePrefs').addEventListener('click', async () => {
   if (r.ok) toast('个性设置已保存');
 });
 
+/* ── 脱敏互助 + GitHub 中转站 ── */
+async function loadPrivacy() {
+  const [c, g] = await Promise.all([api('consent'), api('github')]);
+  if (c && c.ok) {
+    $('#consentState').textContent = c.consent.text;
+    $('#consentYes').classList.toggle('primary', c.consent.state !== 'granted');
+    $('#consentNo').classList.toggle('ghost', c.consent.state === 'declined');
+    if (cache) {
+      cache.consent = c.consent;
+      if ($('#heroConsent')) $('#heroConsent').textContent = '当前：' + c.consent.text;
+    }
+  }
+  if (g && g.ok) {
+    $('#ghRepo').value = g.github.repo || '';
+    $('#ghNote').textContent = g.github.configured
+      ? `已配置上传令牌 · 代号 ${g.github.alias}`
+      : `未配置令牌（可用手动提交）· 代号 ${g.github.alias}`;
+  }
+}
+async function setConsent(state) {
+  const r = await api('consent', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ state }),
+  });
+  if (!r.ok) { toast(r.error || '保存失败'); return; }
+  $('#consentState').textContent = r.consent.text;
+  if ($('#heroConsent')) $('#heroConsent').textContent = '当前：' + r.consent.text;
+  toast(state === 'granted' ? '谢谢你愿意帮到其他同学' : '已记录：一条都不会上传');
+  load();
+}
+$('#consentYes').addEventListener('click', () => setConsent('granted'));
+$('#consentNo').addEventListener('click', () => setConsent('declined'));
+$('#ghSave').addEventListener('click', async () => {
+  const repo = $('#ghRepo').value.trim();
+  const token = $('#ghToken').value.trim();
+  const r = await api('github', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ repo, token }),
+  });
+  $('#ghNote').textContent = r.ok ? '已保存（令牌只存在本机）' : (r.error || '保存失败');
+  if (r.ok) $('#ghToken').value = '';
+});
+$('#ghUpload').addEventListener('click', async () => {
+  $('#ghNote').textContent = '正在上报…';
+  const r = await api('github/upload', { method: 'POST' });
+  if (r.ok) {
+    $('#ghNote').innerHTML = r.result && r.result.url
+      ? `已上报 ${r.result.count} 条：<a href="${esc(r.result.url)}" target="_blank" rel="noreferrer">在 GitHub 上查看</a>`
+      : '已上报';
+    toast('脱敏数据已上报');
+  } else {
+    $('#ghNote').innerHTML = r.result && r.result.url
+      ? `${esc(r.message || '需要手动提交')}<br><a href="${esc(r.result.url)}" target="_blank" rel="noreferrer">打开发起 Issue 页（内容已脱敏）</a>`
+      : (r.error === 'declined' ? '你选择了不上传，按红线不会上传。' : (r.message || r.error || '上报失败'));
+  }
+});
+
 document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b));
-  ['overview', 'train', 'mistakes', 'updates', 'prefs'].forEach((k) => { $('#view-' + k).hidden = k !== b.dataset.tab; });
-          if (b.dataset.tab === 'prefs') loadPrefs();
+  ['overview', 'history', 'train', 'mistakes', 'updates', 'prefs'].forEach((k) => { $('#view-' + k).hidden = k !== b.dataset.tab; });
+  if (b.dataset.tab === 'prefs') { loadPrefs(); loadPrivacy(); }
 }));
 
 load(false);

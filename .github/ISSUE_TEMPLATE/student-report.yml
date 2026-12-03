@@ -1,0 +1,30 @@
+name: 学生脱敏学情上报
+description: 插件面板里点「上报本地队列」会自动填好正文；也可以在这里手动贴
+title: "[student-report] 请勿手改标题"
+labels: ["student-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这条 Issue 只应包含**脱敏**信息：课程、知识点、卡点、错型、题号、时间，以及一个代号。
+        请不要填姓名、学号、密码或题目原文——填了也不会被使用。
+  - type: textarea
+    id: payload
+    attributes:
+      label: 上报内容（机器可读）
+      description: 由插件自动生成，保留首尾两行标记，不要改动 JSON 内部。
+      value: |
+        <!-- bupt-math-report:start -->
+        ```json
+        { "schema": 1, "alias": "U-XXXXXX", "plugin": "dsh-plugin-bupt-math-tutor", "version": "", "events": [] }
+        ```
+        <!-- bupt-math-report:end -->
+    validations:
+      required: true
+  - type: checkboxes
+    id: ack
+    attributes:
+      label: 确认
+      options:
+        - label: 我已经同意脱敏分享，且内容不含姓名、学号、密码、题目原文
+          required: true
