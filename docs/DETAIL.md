@@ -183,3 +183,8 @@ node _tools/hub.mjs --users "…\北邮数学答疑---应用版\用户" --port 8
 - 2.1.1：华东师大 820 题入库（题库 5054 → 5874），学情回流 `math_sync_stats`（默认关闭）。
 - 2.1.0：一人一库。用户名改为 API key 指纹，数据落到 `~/.dsh/math-tutor/users/<指纹>/`，换设备/换对话自动接上；新增 `math_whoami`、`math_recall`；写前快照与损坏自愈；旧单库自动迁移且不删原文件；开局注入「API key = 用户名」的提醒。
 - 2.0.0：从 1.7.0 的「MCP 客户端 + 绝对路径 node」改为原生工具，数据目录随包解析；新增 `math_status`；题库并入考研与竞赛数据。
+
+### 2.6.3（2026-12-04）
+
+- 绑定卡改为原生 React 渲染（不依赖 iframe），`conversation.view` 与 `settings.section` 两处都能直接绑定。
+- 面板服务不可达时显示明确提示，便于排查。
