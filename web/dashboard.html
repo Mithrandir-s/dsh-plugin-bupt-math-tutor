@@ -224,13 +224,25 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
 }
 
 
-  .vercard { border: 1px solid rgba(148,163,184,.16); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; background: linear-gradient(180deg, rgba(30,41,59,.35), rgba(15,23,42,.15)); }
-  .verhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-  .verline { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-  .verdot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; display: inline-block; }
-  .verdot.ok { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.15); }
-  .verdot.warn { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,.15); }
-  .vercard .ghost { background: transparent; border: 1px solid rgba(148,163,184,.3); color: inherit; border-radius: 9px; padding: 5px 12px; font-size: 12px; cursor: pointer; }
+  .vercard { border: 1px solid rgba(148,163,184,.16); border-radius: 16px; margin-bottom: 18px; background: linear-gradient(180deg, rgba(30,41,59,.35), rgba(15,23,42,.12)); overflow: hidden; }
+  .verhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 10px; }
+  .verframe { display: flex; align-items: center; gap: 14px; padding: 6px 16px 14px; }
+  .vericon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; flex: 0 0 auto; }
+  .vericon.ok { background: rgba(34,197,94,.12); color: #22c55e; border: 1px solid rgba(34,197,94,.25); }
+  .vericon.new { background: rgba(59,130,246,.14); color: #60a5fa; border: 1px solid rgba(59,130,246,.3); }
+  .vermain { flex: 1 1 auto; min-width: 0; }
+  .vertitle { font-size: 15px; font-weight: 600; }
+  .versub { font-size: 12px; opacity: .62; margin-top: 3px; }
+  .verfold { background: transparent; border: 0; color: inherit; opacity: .65; font-size: 12px; cursor: pointer; }
+  .verlist { border-top: 1px solid rgba(148,163,184,.12); }
+  .verrow { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid rgba(148,163,184,.09); font-size: 13px; }
+  .verrow:last-child { border-bottom: 0; }
+  .verver { font-weight: 600; min-width: 58px; }
+  .verbadge { font-size: 10px; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(59,130,246,.45); color: #93c5fd; }
+  .verdate { margin-left: auto; font-size: 12px; opacity: .55; }
+  .verrow .ghost { background: transparent; border: 1px solid rgba(148,163,184,.3); color: inherit; border-radius: 9px; padding: 4px 12px; font-size: 12px; cursor: pointer; }
+  .versrc { padding: 10px 16px 13px; font-size: 11px; opacity: .42; line-height: 1.5; word-break: break-all; }
+  .vercard .ghost#verCheck { background: transparent; border: 1px solid rgba(148,163,184,.3); color: inherit; border-radius: 9px; padding: 5px 12px; font-size: 12px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -327,9 +339,16 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
     <div class="card updates">
       <div class="vercard" id="verCard">
         <div class="verhead"><h2 style="margin:0">版本</h2><button class="ghost" id="verCheck">重新检查</button></div>
-        <div class="verline"><span class="verdot" id="verDot"></span><span id="verText">正在检查…</span></div>
-        <div class="sub" id="verTime"></div>
-        <div class="sub" id="verSrc" style="margin-top:6px"></div>
+        <div class="verframe">
+          <div class="vericon" id="verIcon">✓</div>
+          <div class="vermain">
+            <div class="vertitle" id="verTitle">正在检查…</div>
+            <div class="versub" id="verSub"></div>
+          </div>
+          <button class="verfold" id="verFold">收起 ˄</button>
+        </div>
+        <div class="verlist" id="verList" hidden></div>
+        <div class="versrc" id="verSrc"></div>
       </div>
       <h2>更新日志 · 每次都告诉你更新了什么、题库加了多少题</h2>
       <div id="updates"></div>
@@ -600,7 +619,7 @@ document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click
 
 load(false);
 
-/* ── 版本卡：当前版本 / 最新版本 / 上次检查 / 来源信息 ── */
+/* ── 版本卡：当前版本 / 最新版本 / 发布历史 / 来源信息 ── */
 function fmtTime(iso) {
   if (!iso) return '尚未检查';
   const d = new Date(iso);
@@ -608,44 +627,71 @@ function fmtTime(iso) {
   const p = (n) => String(n).padStart(2, '0');
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
+function fmtDay(ts) {
+  if (!ts) return '';
+  const d = new Date(Number(ts) * 1000);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
 function renderVersion(v) {
-  const dot = $('#verDot');
-  const text = $('#verText');
-  const time = $('#verTime');
-  const src = $('#verSrc');
-  if (!v) { text.textContent = '版本信息不可用'; return; }
-  const cur = 'v' + v.current;
-  if (v.latest && v.upToDate === false) {
-    dot.className = 'verdot warn';
-    text.innerHTML = '发现新版本 <b>v' + esc(v.latest) + '</b>（当前 ' + esc(cur) + '）· 到「插件 → 发现」点更新';
-  } else if (v.latest) {
-    dot.className = 'verdot ok';
-    text.innerHTML = '已是最新版本 · 当前 <b>' + esc(cur) + '</b>';
+  const icon = $('#verIcon'), title = $('#verTitle'), sub = $('#verSub');
+  const list = $('#verList'), src = $('#verSrc');
+  if (!v) { title.textContent = '版本信息不可用'; return; }
+  const hasNew = v.latest && v.upToDate === false;
+  icon.className = 'vericon' + (hasNew ? ' new' : ' ok');
+  icon.textContent = hasNew ? '↓' : '✓';
+  if (hasNew) {
+    title.innerHTML = '可更新到 <b>v' + esc(v.latest) + '</b>';
+    sub.textContent = (v.publishedAt ? '发布于 ' + fmtDay(v.publishedAt) : '') + (v.checkedAt ? ' · 上次检查于 ' + fmtTime(v.checkedAt) : '');
   } else {
-    dot.className = 'verdot';
-    text.innerHTML = '当前 <b>' + esc(cur) + '</b>' + (v.error ? ' · 检查失败：' + esc(v.error) : '');
+    title.innerHTML = '已是最新版本 · 当前 <b>v' + esc(v.current) + '</b>';
+    sub.textContent = (v.latest ? '最新版 v' + esc(v.latest) + ' · ' : '') + '上次检查于 ' + fmtTime(v.checkedAt) + (v.error ? ' · 检查失败：' + esc(v.error) : '');
   }
-  time.textContent = '上次检查于 ' + fmtTime(v.checkedAt);
+  const history = Array.isArray(v.history) ? v.history : [];
+  const cur = window.__curVersion || '';
+  list.innerHTML = history.map(function (h) {
+    const isCur = h.version === v.current;
+    const badge = h.version === v.latest ? '<span class="verbadge">latest</span>' : '';
+    const btn = isCur
+      ? '<span class="versub">当前版本</span>'
+      : '<button class="ghost verupd" data-v="' + esc(h.version) + '">更新</button>';
+    return '<div class="verrow"><span class="verver">' + esc(h.version) + '</span>' + badge +
+      '<span class="verdate">' + esc(fmtDay(h.publishedAt)) + '</span>' + btn + '</div>';
+  }).join('') || '<div class="versub" style="padding:6px 2px">还没有拿到发布历史，点右上角「重新检查」。</div>';
+  list.querySelectorAll('.verupd').forEach(function (b) {
+    b.addEventListener('click', function () {
+      toast('请到「插件 → 发现」里点这个版本的更新按钮');
+    });
+  });
   src.textContent = '来源信息：' + (v.source.repo || '') + ' · 索引 ' + (v.source.indexUrl || '') + ' · 许可证 ' + (v.source.license || '');
 }
 async function loadVersion() {
-  try { renderVersion(await api('version')); } catch (e) { renderVersion(null); }
+  try { const v = await api('version'); window.__curVersion = v.current; renderVersion(v); } catch (e) { renderVersion(null); }
 }
 async function checkVersion() {
   const btn = $('#verCheck');
   btn.disabled = true;
+  const old = btn.textContent;
   btn.textContent = '检查中…';
   try {
     const r = await api('version/check', { method: 'POST' });
+    window.__curVersion = r.current;
     renderVersion(r);
     toast(r.ok ? (r.upToDate === false ? '发现新版本 v' + r.latest : '已是最新版本') : '检查失败：' + (r.error || ''));
   } catch (e) {
     toast('检查失败');
   } finally {
     btn.disabled = false;
-    btn.textContent = '重新检查';
+    btn.textContent = old;
   }
 }
+$('#verFold').addEventListener('click', function () {
+  const list = $('#verList');
+  const open = list.hasAttribute('hidden');
+  if (open) list.removeAttribute('hidden'); else list.setAttribute('hidden', '');
+  this.textContent = open ? '收起 ˄' : '展开 ˅';
+});
 $('#verCheck').addEventListener('click', checkVersion);
 loadVersion();
 </script>
