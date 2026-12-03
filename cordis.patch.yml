@@ -1,4 +1,9 @@
+# 宿主行：客户端模块（client.js）只从「宿主 Loader 条目」扫描，preset 里的子条目
+# 不会被编进 __DSH_BOOT__，所以界面必须由这一行挂载（与 billion-context 的
+# bili-native 行同理）。答疑工具仍在 preset 作用域里注册。
 - insert:
+    - id: bupt-math-tutor-host
+      name: 'dsh-plugin-bupt-math-tutor/host'
     - id: preset-bupt-math-tutor
       name: '@deepseek-ai/dsh-agent-preset'
       config:

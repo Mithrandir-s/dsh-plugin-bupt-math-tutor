@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [2.9.0] - 2026-12-04
+
+### 修复
+- **学习档案面板在界面上不出现**：客户端模块只从「宿主 Loader 条目」扫描，原先只把插件放进 agent preset，`client.js` 不会被编进 `__DSH_BOOT__`。现在 `cordis.patch.yml` 增加宿主行 `bupt-math-tutor-host`（`dsh-plugin-bupt-math-tutor/host`），由 `host.js` 挂载 `/__bupt-math/` 面板与登录接口，答疑工具仍在 preset 作用域注册。
+- 面板拆成宿主入口后，重复注册 `/__bupt-math/` 路由的隐患一并消除。
+
+### 说明
+- 升级后需要**重启 DeepSeek Harness**（或重新打开窗口）让宿主行生效；对话顶栏会出现「学习档案」页签，插件详情页与设置页也会出现同一面板。
+- 面板内可直接填「用户名 + 密码」登录，并查看「学习足迹」：问过的考点、问过几次、错过几次、最近提问与近 30 天频率。
+
 ## [2.8.2] - 2026-12-04
 
 ### 变更

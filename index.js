@@ -26,7 +26,6 @@ import {
   reportConfig, setReportConfig, enqueueEvent, pendingCount, readPending,
   flushPending, eventsFromStore,
 } from './lib/report.mjs';
-import { createDashboard } from './lib/dashboard.mjs';
 import { peerStatsPath, loadPeerInsights, remindersFor, topErrors, peerHeadline } from './lib/insights.mjs';
 import { todayKey, stripAnswer, dailyQuestions, countDailyDone, loadBank } from './lib/daily.mjs';
 
@@ -527,46 +526,8 @@ export function apply(ctx, config = {}) {
 
   /* --------------------------------------------------------- 学习档案面板（Web UI） */
 
-  // 宿主 web 服务不一定存在（例如纯 CLI 场景），所以按能力探测、失败只记日志。
-  try {
-    if (typeof ctx.inject === 'function') {
-      ctx.inject(['webServer'], (sub) => {
-        const webServer = sub?.webServer;
-        if (!webServer || typeof webServer.register !== 'function') return;
-        const dashboard = createDashboard({
-          identity,
-          memoryFor,
-          dataRoot: () => root,
-          root: () => root,
-          version: SERVER_VERSION,
-          peer,
-          syncEndpoint,
-          // 面板里每抽一次题，就匿名记一笔「哪几道题被用到」——只回编号，不回题干。
-          onQuiz: ({ uid, kp, ids, subject }) => {
-            const inst = memoryFor(uid);
-            enqueueEvent(inst.dir, { kind: 'quiz', subject, kp: kp ? [kp] : [], ids });
-            const cfg = reportConfig(inst.dir);
-            if (cfg.consent && cfg.endpoint) flushPending(inst.dir, uid, { endpoint: cfg.endpoint }).catch(() => {});
-          },
-          binding: () => readBinding(root),
-          onBind: async ({ username, password } = {}) => {
-            const data = bindAccount(root, { username, password });
-            instances.clear();
-            if (!syncEndpoint) return { ok: true, label: data.name, masked: data.name, sync: 'off' };
-            const reg = await registerBinding({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier, name: data.name }).catch(() => null);
-            if (reg && reg.ok === false && reg.status === 401) { clearBinding(root); return { ok: false, error: reg.error || '用户名或密码不正确' }; }
-            const r = await syncOnce({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier, dir: userDir(root, data.uid) });
-            return { ok: true, label: data.name, masked: data.name, sync: r.action };
-          },
-        });
-        const off = dashboard.mount(webServer);
-        ctx.logger?.info?.('[math-tutor] 学习档案面板已挂载：/__bupt-math/');
-        if (typeof sub.effect === 'function') sub.effect(() => off, 'bupt-math-tutor: dashboard routes');
-      });
-    }
-  } catch (err) {
-    ctx.logger?.warn?.(`[math-tutor] 学习档案面板挂载失败：${err && err.message}`);
-  }
+  // 客户端模块只能从「宿主 Loader 条目」扫描到，所以面板挂载搬到 host.js
+  // （cordis.patch.yml 里的 bupt-math-tutor-host 行）；这里不再重复注册路由。
 
   /* --------------------------------------------------------- 发布端自动汇聚（可选） */
 
