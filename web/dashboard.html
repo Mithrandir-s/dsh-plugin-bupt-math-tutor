@@ -383,6 +383,7 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
           <button class="verfold" id="verFold">收起 ˄</button>
         </div>
         <div class="verlist" id="verList" hidden></div>
+        <div class="versub" id="verNote" style="padding:4px 2px"></div>
         <div class="versrc" id="verSrc"></div>
       </div>
       <h2>更新日志 · 每次都告诉你更新了什么、题库加了多少题</h2>
@@ -765,6 +766,12 @@ function renderVersion(v) {
     sub.textContent = (v.latest ? '最新版 v' + esc(v.latest) + ' · ' : '') + '上次检查于 ' + fmtTime(v.checkedAt) + (v.error ? ' · 检查失败：' + esc(v.error) : '');
   }
   const history = Array.isArray(v.history) ? v.history : [];
+  const note = document.getElementById('verNote');
+  if (note) {
+    note.textContent = history.length > 1
+      ? '共 ' + history.length + ' 个已发布版本 · 想回退旧版，在「插件 → 发现」里选版本'
+      : '';
+  }
   const cur = window.__curVersion || '';
   list.innerHTML = history.map(function (h) {
     const isCur = h.version === v.current;
