@@ -2,12 +2,13 @@
  * 北邮数学答疑 · 客户端插件（Web 端 UI）
  *
  * 两层：
- *   1) 原生绑定卡——不依赖宿主路由，打开页面即可填 API key（走 /__bupt-math/api/bind）；
- *   2) 仪表盘 iframe——宿主插件挂在 /__bupt-math/ 的学习档案页（统计卡、每日训练、错题本、更新日志）。
+ *   1) 原生登录卡——用户名 + 密码（走 /__bupt-math/api/bind）；
+ *   2) 仪表盘 iframe——宿主插件挂在 /__bupt-math/ 的学习档案页（统计卡、每日训练、错题本、学习足迹、版本/更新日志）。
  *
  * 槽位：
- *   conversation.view  对话顶部「学习档案」页签
- *   settings.section   设置页「北邮数学答疑」区块
+ *   conversation.view        对话顶部「学习档案」页签
+ *   settings.section         设置页「北邮数学答疑」区块
+ *   plugins.bundle.config    插件详情页面板（插件 → 已安装 → 点本插件）
  */
 window.__ModuleLoader__.load({
   id: "dsh-plugin-bupt-math-tutor",
@@ -26,28 +27,34 @@ window.__ModuleLoader__.load({
       zh: {
         tab: "学习档案",
         section: "北邮数学答疑",
-        bindTitle: "第一步：绑定你自己的 API key",
+        bindTitle: "第一步：设置用户名和密码",
         bindHint:
-          "插件用这串 key 生成你的用户名。同一串 key 在任何电脑、任何新对话里都会接上同一份学习档案（答疑记录、错题、掌握度）。换 key 就是换人。",
-        placeholder: "粘贴你的 API key（不会明文保存，只存指纹）",
-        bind: "绑定",
-        bound: "已绑定：",
-        rebind: "换一个 key",
+          "用户名就是你的档案：同一个用户名在任何电脑、任何新对话里都会接上你之前问过的题、错题和画像。密码只用来登录，不会明文保存。换用户名就是换一份档案。",
+        namePlaceholder: "用户名（你的昵称，1–24 字）",
+        passPlaceholder: "密码（8–20 位，字母 + 数字或标点）",
+        bind: "登录 / 注册",
+        bound: "已登录：",
+        rebind: "换一个账号",
         fail: "面板服务没有响应，请确认插件已启用后重启 Harness。",
-        ok: "绑定成功，正在载入你的档案…",
+        ok: "登录成功，正在载入你的档案…",
+        needName: "请先填用户名。",
+        needPass: "请先填密码（8–20 位，字母 + 数字或标点）。",
       },
       en: {
         tab: "Study Profile",
         section: "BUPT Math Tutor",
-        bindTitle: "Step 1: bind your own API key",
+        bindTitle: "Step 1: set your username and password",
         bindHint:
-          "Your username is derived from this key. The same key restores the same study profile (sessions, mistakes, mastery) on any computer and in any new conversation.",
-        placeholder: "Paste your API key (only a fingerprint is stored)",
-        bind: "Bind",
-        bound: "Bound: ",
-        rebind: "Use another key",
+          "Your username *is* your profile: the same username restores the same study profile (sessions, mistakes, mastery) on any computer and in any new conversation. The password is only used to sign in and is never stored in plain text.",
+        namePlaceholder: "Username (your nickname, 1-24 chars)",
+        passPlaceholder: "Password (8-20 chars, letters + digits/punctuation)",
+        bind: "Sign in / register",
+        bound: "Signed in: ",
+        rebind: "Switch account",
         fail: "Dashboard service is not responding. Enable the plugin and restart Harness.",
-        ok: "Bound. Loading your profile…",
+        ok: "Signed in. Loading your profile...",
+        needName: "Enter a username first.",
+        needPass: "Enter a password (8-20 chars, letters + digits/punctuation).",
       },
     };
 
@@ -97,9 +104,21 @@ window.__ModuleLoader__.load({
     }
 
     function bindCard(t, onDone) {
-      var state = useState({ loading: true, bound: null, draft: "", busy: false, msg: "" });
+      var state = useState({ loading: true, bound: null, name: "", pass: "", busy: false, msg: "" });
       var s = state[0];
       var set = state[1];
+
+      function patch(p) {
+        set({
+          loading: s.loading,
+          bound: s.bound,
+          name: s.name,
+          pass: s.pass,
+          busy: s.busy,
+          msg: s.msg,
+          ...p,
+        });
+      }
 
       useEffect(function () {
         var alive = true;
@@ -108,10 +127,10 @@ window.__ModuleLoader__.load({
             return r.ok ? r.json() : Promise.reject(new Error(String(r.status)));
           })
           .then(function (data) {
-            if (alive) set({ loading: false, bound: (data && data.binding) || null, draft: "", busy: false, msg: "" });
+            if (alive) set({ loading: false, bound: (data && data.binding) || null, name: "", pass: "", busy: false, msg: "" });
           })
           .catch(function () {
-            if (alive) set({ loading: false, bound: null, draft: "", busy: false, msg: t.fail });
+            if (alive) set({ loading: false, bound: null, name: "", pass: "", busy: false, msg: t.fail });
           });
         return function () {
           alive = false;
@@ -119,13 +138,17 @@ window.__ModuleLoader__.load({
       }, []);
 
       function submit() {
-        if (!s.draft.trim() || s.busy) return;
-        set({ loading: false, bound: s.bound, draft: s.draft, busy: true, msg: "" });
+        var name = s.name.trim();
+        var pass = s.pass;
+        if (!name) return patch({ msg: t.needName });
+        if (!pass) return patch({ msg: t.needPass });
+        if (s.busy) return;
+        patch({ busy: true, msg: "" });
         fetch(url("api/bind"), {
           method: "POST",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ api_key: s.draft.trim() }),
+          body: JSON.stringify({ username: name, password: pass }),
         })
           .then(function (r) {
             return r.json().then(function (d) {
@@ -134,17 +157,17 @@ window.__ModuleLoader__.load({
             });
           })
           .then(function (d) {
-            set({ loading: false, bound: d.binding || { masked: "" }, draft: "", busy: false, msg: t.ok });
+            set({ loading: false, bound: d.binding || (d.label ? { name: d.label } : {}), name: "", pass: "", busy: false, msg: t.ok });
             if (typeof onDone === "function") onDone(d);
           })
           .catch(function (e) {
-            set({ loading: false, bound: s.bound, draft: s.draft, busy: false, msg: String(e.message || e) });
+            patch({ busy: false, msg: String(e.message || e) });
           });
       }
 
       var inputStyle = {
-        flex: "1 1 260px",
-        minWidth: "180px",
+        flex: "1 1 200px",
+        minWidth: "160px",
         padding: "9px 12px",
         borderRadius: "10px",
         border: "1px solid rgba(148,163,184,.35)",
@@ -165,17 +188,17 @@ window.__ModuleLoader__.load({
       };
 
       var body;
-      if (s.bound) {
+      if (s.bound && s.bound.uid) {
         body = h(
           "div",
           { style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
-          h("span", { style: { fontSize: "13px", opacity: 0.85 } }, t.bound + (s.bound.masked || s.bound.label || "")),
+          h("span", { style: { fontSize: "13px", opacity: 0.85 } }, t.bound + (s.bound.name || s.bound.label || "")),
           h(
             "button",
             {
               style: Object.assign({}, btnStyle, { background: "transparent", color: "inherit", fontWeight: 500 }),
               onClick: function () {
-                set({ loading: false, bound: null, draft: "", busy: false, msg: "" });
+                set({ loading: false, bound: null, name: "", pass: "", busy: false, msg: "" });
               },
             },
             t.rebind
@@ -187,11 +210,22 @@ window.__ModuleLoader__.load({
           { style: { display: "flex", gap: "10px", flexWrap: "wrap" } },
           h("input", {
             style: inputStyle,
-            type: "password",
-            value: s.draft,
-            placeholder: t.placeholder,
+            type: "text",
+            maxLength: 24,
+            value: s.name,
+            placeholder: t.namePlaceholder,
             onChange: function (e) {
-              set({ loading: s.loading, bound: s.bound, draft: e.target.value, busy: s.busy, msg: s.msg });
+              patch({ name: e.target.value });
+            },
+          }),
+          h("input", {
+            style: inputStyle,
+            type: "password",
+            maxLength: 20,
+            value: s.pass,
+            placeholder: t.passPlaceholder,
+            onChange: function (e) {
+              patch({ pass: e.target.value });
             },
             onKeyDown: function (e) {
               if (e.key === "Enter") submit();

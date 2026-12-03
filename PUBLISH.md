@@ -174,7 +174,7 @@ curl.exe -sI "https://<你的用户名>.github.io/dsh-plugin-bupt-math-tutor/mar
 3. 文件位置（Windows）：
    - 包：`%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-plugin-bupt-math-tutor\`
    - 用户记忆库：`%USERPROFILE%\.dsh\math-tutor\users\U-XXXXXX\store.json`（每个 key 一个目录，插件升级不会动这里）
-4. 换一把 API key 再开新对话，应被认成另一个用户名（`math_whoami` 里能看到 `U-` 不同），旧对话记录不串。
+4. 换一把 用户名和密码 再开新对话，应被认成另一个用户名（`math_whoami` 里能看到 `U-` 不同），旧对话记录不串。
 
 ---
 

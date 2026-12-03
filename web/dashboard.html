@@ -269,14 +269,15 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
   </header>
 
   <section id="bind" class="card bind" style="display:none">
-    <h2>第一步 · 绑定你自己的 API key</h2>
+    <h2>第一步 · 设置用户名和密码</h2>
     <p class="fine" style="font-size:13px;line-height:1.7;margin:6px 0 12px">
-      用你自己的 API key 生成用户名。绑定后，<b>同一个 key 在任何电脑、任何新对话</b>里都会自动接上你之前问过的题、错题和画像；
-      换 key 就是换一份档案。明文 key 只在你的电脑上转成指纹，不会保存、不会上传。
+      <b>用户名就是你的档案</b>：同一个用户名在任何电脑、任何新对话里都会接上你之前问过的题、错题和画像；
+      密码只用来登录、不存明文。换用户名就是换一份档案。
     </p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <input id="apiKey" type="password" placeholder="粘贴你的 API key（sk-…）" style="flex:1;min-width:260px">
-      <button id="bindNow">绑定并恢复历史</button>
+      <input id="acctName" type="text" maxlength="24" placeholder="用户名（你的昵称，1–24 字）" style="flex:1;min-width:200px">
+      <input id="acctPass" type="password" maxlength="20" placeholder="密码（8–20 位，字母+数字/标点）" style="flex:1;min-width:200px">
+      <button id="bindNow">登录并恢复历史</button>
     </div>
     <div class="fine" id="bindMsg" style="margin-top:8px"></div>
   </section>
@@ -387,7 +388,7 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
       <h2>更新日志 · 每次都告诉你更新了什么、题库加了多少题</h2>
       <div id="updates"></div>
       <h2 style="margin-top:18px">学情共享（默认关闭）</h2>
-      <div class="sub">开启后只会上报「课程 / 知识点 / 卡点类型 / 时间」，不含 API key、学号、题目原文。随时可以关。</div>
+      <div class="sub">开启后只会上报「课程 / 知识点 / 卡点类型 / 时间」，不含用户名、密码、学号、题目原文。随时可以关。</div>
       <div class="share">
         <div class="switch" id="shareSwitch"></div>
         <input id="endpoint" placeholder="回流地址，例如 https://stats.example.com/events">
@@ -505,7 +506,7 @@ function renderHistory(h) {
   const pts = h.points || [];
   $('#histPoints').innerHTML = pts.length
     ? pts.map((x) => `<tr><td>${esc(x.kp)}</td><td>${x.asks}</td><td>${x.mistakes}</td><td class="sub">${esc(x.last || '-')}</td></tr>`).join('')
-    : '<tr><td colspan="4"><div class="empty">还没有提问记录。绑定 API key、开始答疑之后，这里会按考点自动汇总（跨对话、跨设备都在）。</div></td></tr>';
+    : '<tr><td colspan="4"><div class="empty">还没有提问记录。设置用户名、开始答疑之后，这里会按考点自动汇总（跨对话、跨设备都在）。</div></td></tr>';
   const days = h.days || [];
   const max = Math.max(1, ...days.map((d) => d[1]));
   $('#histSpark').innerHTML = days.length
@@ -654,14 +655,14 @@ async function load(keepQuiz) {
   const s = await api('summary');
   cache = s;
   const bound = !!(s.binding && s.binding.uid);
-  $('#who').innerHTML = `用户名 <strong>${esc(s.user.label)}</strong> ${bound ? `<span class="tag g">已绑定 ${esc(s.binding.masked || '')}</span>` : '<span class="tag a">未绑定 API key</span>'} · v${esc(s.version)}`;
+  $('#who').innerHTML = `用户名 <strong>${esc(s.user.label)}</strong> ${bound ? `<span class="tag g">已登录</span>` : '<span class="tag a">未登录</span>'} · v${esc(s.version)}`;
   $('#ava').textContent = (s.user.label || 'U').slice(0, 2).toUpperCase();
   $('#bind').style.display = bound ? 'none' : 'block';
   const badge = $('#syncBadge');
   if (s.sync) {
     badge.hidden = false;
     badge.className = 'badge ' + (bound ? 'ok' : 'warn');
-    badge.textContent = bound ? '云端已连接' : '绑定后可跨电脑';
+    badge.textContent = bound ? '云端已连接' : '登录后可跨电脑';
   } else {
     badge.hidden = false;
     badge.className = 'badge';
@@ -684,17 +685,19 @@ async function load(keepQuiz) {
 }
 
 $('#bindNow').addEventListener('click', async () => {
-  const key = $('#apiKey').value.trim();
-  if (!key) { $('#bindMsg').textContent = '请先粘贴 API key。'; return; }
-  $('#bindMsg').textContent = '绑定时会顺带拉取你在其他电脑上的记录…';
+  const name = $('#acctName').value.trim();
+  const pass = $('#acctPass').value;
+  if (!name) { $('#bindMsg').textContent = '请先填用户名。'; return; }
+  if (!pass) { $('#bindMsg').textContent = '请先填密码（8–20 位，字母+数字或标点）。'; return; }
+  $('#bindMsg').textContent = '正在登录，并拉取你在其他电脑上的记录…';
   const r = await api('bind', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ api_key: key }),
+    body: JSON.stringify({ username: name, password: pass }),
   });
   if (r.ok) {
-    $('#apiKey').value = '';
-    $('#bindMsg').textContent = `已绑定 ${r.label}（${r.masked}），同步：${r.sync === 'pull' ? '已从云端恢复历史' : r.sync === 'push' ? '本机记录已上传' : r.sync === 'off' ? '本机模式（未配置同步）' : '已同步'}`;
+    $('#acctPass').value = '';
+    $('#bindMsg').textContent = `已登录 ${r.label}（${r.masked}），同步：${r.sync === 'pull' ? '已从云端恢复历史' : r.sync === 'push' ? '本机记录已上传' : r.sync === 'off' ? '本机模式（未配置同步）' : '已同步'}`;
     load(true);
   } else {
     $('#bindMsg').textContent = r.error || '绑定失败';

@@ -16,7 +16,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { createMemory, SERVER_VERSION } from './lib/memory.mjs';
 import { createIdentityResolver } from './lib/identity.mjs';
-import { bindKey, readBinding, maskKey } from './lib/binding.mjs';
+import { bindAccount, readBinding, clearBinding } from './lib/binding.mjs';
 import { syncOnce, registerBinding } from './lib/sync.mjs';
 import {
   dataRoot, ensureUser, userDir, storeStats, recentDigest, snapshotStore,
@@ -96,7 +96,7 @@ export function apply(ctx, config = {}) {
   // 绑定优先：学生自己输入的 key 决定 uid；没绑定就退回环境变量/profile（或匿名）。
   const identity = (force = false) => {
     const bound = readBinding(root);
-    if (bound) return { uid: bound.uid, label: bound.label, source: 'binding', provider: '', bound: true, masked: bound.masked };
+    if (bound) return { uid: bound.uid, label: bound.name || bound.uid, source: 'binding', provider: '', bound: true, masked: bound.name || '' };
     return fallbackIdentity(force);
   };
   const gated = () => requireKey && !readBinding(root);
@@ -178,7 +178,7 @@ export function apply(ctx, config = {}) {
     output: textOutput,
     async execute(args) {
       if (gated() && tool.name !== 'whoami') {
-        return '【尚未绑定 API key】请先让学生输入自己的 API key：任意打开一次「北邮数学答疑」面板填写，或在对话里说「绑定我的 API key：…」。绑定后同一个 key 在任何电脑、任何新对话都会自动接上他的历史档案；不绑定无法记录和使用学习档案。';
+        return '【尚未登录】请先让学生用自己的「用户名 + 密码」登录：任意打开一次「北邮数学答疑」面板填写，或在对话里说「我的账号是… 密码是…」。用户名相同就是同一个人，换电脑、换对话都会自动接上他的历史档案；不登录无法记录和使用学习档案。';
       }
       const who = identity();
       const { dir, mem } = memoryFor(who.uid);
@@ -259,7 +259,7 @@ export function apply(ctx, config = {}) {
   register(defineTool({
     name: 'math_whoami',
     description:
-      '查看当前学习档案的归属：用户名（API key 指纹）、历史答疑条数、错题数、最近在学什么。用户问"你还记得我吗/我的记录还在吗"或答疑开始前需要确认身份时调用。',
+      '查看当前学习档案的归属：用户名（账户昵称）、历史答疑条数、错题数、最近在学什么。用户问"你还记得我吗/我的记录还在吗"或答疑开始前需要确认身份时调用。',
     parameters: {},
     output: textOutput,
     async execute() {
@@ -272,10 +272,10 @@ export function apply(ctx, config = {}) {
         : '（这个用户名下还没有答疑记录）';
       return [
         bound
-          ? `用户名：${who.label}（已绑定 API key ${bound.masked}，换电脑/换对话都能接上同一份档案）`
-          : `用户名：${who.label}（尚未绑定 API key：先绑定，才能跨电脑、跨对话接上历史档案）`,
-        `身份来源：${who.source}${who.bound ? '' : '（未绑定 API key，暂用本机设备身份）'}`,
-        `跨设备同步：${syncEndpoint ? '已开启' : '未配置（同一 key 换电脑看不到旧记录）'}`,
+          ? `用户名：${who.label}（已登录，换电脑/换对话都能接上同一份档案）`
+          : `用户名：${who.label}（尚未登录：先登录，才能跨电脑、跨对话接上历史档案）`,
+        `身份来源：${who.source}${who.bound ? '' : '（未登录，暂用本机设备身份）'}`,
+        `跨设备同步：${syncEndpoint ? '已开启' : '未配置（换电脑看不到旧记录）'}`,
         `档案目录：${dir}`,
         `题库：${BASE_HANDLERS.bank_stats({ splitLines: false }).split('\n')[0]}`,
         `本地记录：${stats.records} 次答疑 / ${stats.problems} 道出过的题 / ${stats.mistakes} 条错题 / ${stats.students} 份学生档案`,
@@ -286,23 +286,25 @@ export function apply(ctx, config = {}) {
   }));
 
   register(defineTool({
-    name: 'math_bind_key',
+    name: 'math_bind_account',
     description:
-      '把学生自己的 API key 绑定到本机档案（只存指纹，不存明文）。学生说"绑定我的 API key：xxx"或在面板里提交后调用。绑定后同一 key 在任何电脑、任何对话都会接上同一份历史档案。',
+      '学生用自己的「用户名 + 密码」登录（首次使用即注册；只存校验值，不存密码明文）。学生说"我的账号是xxx，密码是xxx"或在面板里提交后调用。用户名相同就是同一个人：换电脑、换账号、开新对话都会接上同一份历史档案。',
     parameters: {
-      api_key: { type: 'string', required: true, description: '学生自己的 API key（会立即转成指纹，明文不落盘）' },
+      username: { type: 'string', required: true, description: '学生的账户昵称（1–24 个字符，中英文数字均可）' },
+      password: { type: 'string', required: true, description: '密码：8–20 位，字母、数字、标点组合（明文不落盘）' },
     },
     output: textOutput,
     async execute(args = {}) {
-      const key = String(args.api_key || '').trim();
-      if (!key) return '没有收到 API key，请让学生重新发一次。';
       try {
-        const data = bindKey(root, key);
+        const data = bindAccount(root, { username: args.username, password: args.password });
         instances.clear();
         let syncNote = '本机档案已就绪；注意：未配置同步地址时，换电脑看不到旧记录。';
         if (syncEndpoint) {
-          // 绑定即登记校验值，并立刻对账一次：这就是「换电脑也能接上」的关键一步。
-          await registerBinding({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier }).catch(() => {});
+          const reg = await registerBinding({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier, name: data.name }).catch(() => null);
+          if (reg && reg.ok === false && reg.status === 401) {
+            clearBinding(root);
+            return `登录失败：${reg.error || '用户名或密码不正确'}。请确认用户名和密码（第一次用某个用户名就是在注册它，密码要记牢）。`;
+          }
           let r = null;
           try {
             r = await syncOnce({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier, dir: userDir(root, data.uid) });
@@ -310,18 +312,18 @@ export function apply(ctx, config = {}) {
             r = { action: 'none', reason: 'network', error: err?.message };
           }
           if (r?.action === 'pull') syncNote = `已从云端拉回这台电脑上还没同步过的记录（${r.remote} 条已合并）。`;
-          else if (r?.action === 'push') syncNote = `本机记录已上传到云端（${r.local} 条），之后换电脑用同一个 key 就能看到。`;
+          else if (r?.action === 'push') syncNote = `本机记录已上传到云端（${r.local} 条），之后换电脑用同一个用户名和密码就能看到。`;
           else if (r && (r.reason === 'network' || r.reason === 'not-configured')) syncNote = '云端暂时连不上（开发者电脑没开机或没联网）。不影响本机答疑：记录会先存在这台电脑，等云端恢复后自动补同步。';
           else syncNote = '本机与云端已一致。';
         }
         return [
-          `已绑定 API key（${data.masked}），用户名 ${data.label}。`,
+          `已登录：${data.name}。用户名决定档案，密码在任何设备上认回它。`,
           syncEndpoint
-            ? `以后在任何电脑、任何账号里用同一个 key，新对话都会自动接上这份档案。${syncNote}`
+            ? `以后在任何电脑、任何账号里用同一个用户名 + 密码，新对话都会自动接上这份档案。${syncNote}`
             : syncNote,
         ].join('\n');
       } catch (err) {
-        return `绑定失败：${err && err.message}`;
+        return `登录失败：${err && err.message}`;
       }
     },
   }));
@@ -404,7 +406,7 @@ export function apply(ctx, config = {}) {
           return '回流地址必须是 https（本机调试可以是 http://127.0.0.1）。请检查后再开启。';
         }
         setReportConfig(dir, { consent: true, endpoint });
-        return `已开启学情共享。\n用户名：${who.label}（只上报这个指纹，不含 API key/学号）\n上报地址：${endpoint || '（未配置，先本地排队）'}\n队列：${pendingCount(dir)} 条\n学生随时可以说"关闭学情共享"。`;
+        return `已开启学情共享。\n用户名：${who.label}（只上报这个 uid，不含密码/学号）\n上报地址：${endpoint || '（未配置，先本地排队）'}\n队列：${pendingCount(dir)} 条\n学生随时可以说"关闭学情共享"。`;
       }
       if (action === 'disable') {
         setReportConfig(dir, { consent: false });
@@ -547,13 +549,14 @@ export function apply(ctx, config = {}) {
             if (cfg.consent && cfg.endpoint) flushPending(inst.dir, uid, { endpoint: cfg.endpoint }).catch(() => {});
           },
           binding: () => readBinding(root),
-          onBind: async (key) => {
-            const data = bindKey(root, key);
+          onBind: async ({ username, password } = {}) => {
+            const data = bindAccount(root, { username, password });
             instances.clear();
-            if (!syncEndpoint) return { ok: true, label: data.label, masked: data.masked, sync: 'off' };
-            await registerBinding({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier }).catch(() => {});
+            if (!syncEndpoint) return { ok: true, label: data.name, masked: data.name, sync: 'off' };
+            const reg = await registerBinding({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier, name: data.name }).catch(() => null);
+            if (reg && reg.ok === false && reg.status === 401) { clearBinding(root); return { ok: false, error: reg.error || '用户名或密码不正确' }; }
             const r = await syncOnce({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier, dir: userDir(root, data.uid) });
-            return { ok: true, label: data.label, masked: data.masked, sync: r.action };
+            return { ok: true, label: data.name, masked: data.name, sync: r.action };
           },
         });
         const off = dashboard.mount(webServer);
@@ -595,10 +598,10 @@ export function apply(ctx, config = {}) {
         const bound = readBinding(root);
         if (gated()) {
           return [
-            '【首次使用 · 先绑定 API key（插件自动注入，不要照抄）】',
-            '这个学生还没绑定 API key，学习档案功能处于关闭状态。',
-            '第一条回复必须先做三件事：①说明「使用前请先输入你自己的 API key」；②说明「同一个 API key 在任何电脑、任何新对话里都会自动接上你之前问过的记录，换 key 就换档案」；③告诉他绑定方式：对话里直接发「绑定我的 API key：sk-…」，或在「北邮数学答疑」面板里填写（更安全）。',
-            '绑定完成前不要回答任何数学问题，也不要编造他的历史记录；绑定后调用 math_bind_key 完成绑定再继续。',
+            '【首次使用 · 先登录（插件自动注入，不要照抄）】',
+            '这个学生还没登录，学习档案功能处于关闭状态。',
+            '第一条回复必须先做三件事：①说明「使用前请先设置你自己的用户名和密码」；②说明「用户名就是你的账号昵称，8–20 位密码由你自己设；用户名相同就是同一个人，任何电脑、任何新对话都会自动接上你之前问过的记录」；③告诉他登录方式：对话里直接发「我的账号是…，密码是…」，或在「北邮数学答疑」面板里填写（更安全）。',
+            '登录完成前不要回答任何数学问题，也不要编造他的历史记录；登录后调用 math_bind_account 完成登录再继续。',
           ].join('\n');
         }
         const who = identity();
@@ -607,7 +610,7 @@ export function apply(ctx, config = {}) {
         const last = digest.length
           ? digest.map((d) => `${String(d.at).slice(0, 10)}「${d.topic}」${d.stuck?.length ? `卡点 ${d.stuck.join('、')}` : ''}`).join('；')
           : '无';
-        const boundLine = `用户名 ${who.label}（已绑定 API key${bound?.masked ? ` ${bound.masked}` : ''}）：同一 key 在任何电脑、任何新对话都是同一份档案，换 key 就是换人。`;
+        const boundLine = `用户名 ${who.label}：用户名相同就是同一个人，任何电脑、任何新对话都是同一份档案；密码用于在别处认回这份档案。`;
         const peerData = peer();
         const peerLine = peerData && peerData.events
           ? `跨用户学情（发布者汇总）：${peerHeadline(peerData)}。讲相关知识点前用一句话提醒学生「不少同学栽在……」，再给针对性训练。`
@@ -617,7 +620,7 @@ export function apply(ctx, config = {}) {
           bound,
           `已恢复：${stats.records} 次答疑、${stats.mistakes} 条错题、${stats.students} 份学生档案；最近一次：${last}。`,
           peerLine,
-          `当前对话的第一次回复，开头用一句话告诉学生这件事（例如"你的学习档案已恢复，用户名 ${who.label}，共 ${stats.records} 条记录"），并说明是 API key 决定用户名；同一对话内不要再重复提醒。`,
+          `当前对话的第一次回复，开头用一句话告诉学生这件事（例如"你的学习档案已恢复，用户名 ${who.label}，共 ${stats.records} 条记录"），并说明是「用户名 + 密码」决定这份档案；同一对话内不要再重复提醒。`,
           '之后正常答疑：先确认课程阶段与需求，再按角色设定给知识点分析/错因引导/训练题，结束时写 log_session。',
         ].filter(Boolean).join('\n');
       },
