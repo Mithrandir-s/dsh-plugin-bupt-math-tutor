@@ -4,6 +4,12 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [2.7.1] - 2026-12-04
+
+### 变更
+- 更新说明改为单一来源：GitHub Release 与插件内「更新日志」都直接来自本文件，一字不差。
+- 更新日志页顶部新增提示条（可逐条「我知道了」隐藏），内容即本文件最新一段。
+
 ## [2.7.0] - 2026-12-04
 
 ### 新增

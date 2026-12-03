@@ -177,6 +177,12 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
   border:1px dashed rgba(255,255,255,.07);border-radius:12px;background:rgba(255,255,255,.012)}
 
 /* ── 更新日志与共享 ───────────────────────────────── */
+.notice{display:flex;gap:14px;align-items:flex-start;padding:13px 14px;margin:0 0 10px;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012))}
+.notice h3{margin:0 0 4px;font-size:13px;font-weight:650;color:var(--text)}
+.notice p{margin:0;color:var(--dim);font-size:12.6px;line-height:1.65}
+.notice .ghost{margin-left:auto;flex:none;white-space:nowrap}
+.notice.green{border-color:rgba(45,190,120,.30);background:linear-gradient(180deg,rgba(45,190,120,.10),rgba(45,190,120,.03))}
+.notice.blue{border-color:rgba(90,150,255,.30);background:linear-gradient(180deg,rgba(90,150,255,.10),rgba(90,150,255,.03))}
 .updates .item{padding:13px 0;border-bottom:1px solid rgba(255,255,255,.045)}
 .updates .item:last-child{border-bottom:0;padding-bottom:4px}
 .updates .ver{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
@@ -337,6 +343,7 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
 
   <section id="view-updates" hidden>
     <div class="card updates">
+      <div id="updateBanners"></div>
       <div class="vercard" id="verCard">
         <div class="verhead"><h2 style="margin:0">版本</h2><button class="ghost" id="verCheck">重新检查</button></div>
         <div class="verframe">
@@ -479,12 +486,48 @@ function renderPeer(s) {
 }
 
 function renderUpdates(u) {
+  // 数据来自包内 CHANGELOG.md，与 GitHub Release 同源，一字不差。
   $('#updates').innerHTML = (u.items || []).map((it) => `
     <div class="item">
-      <div class="ver"><strong>v${esc(it.version)}</strong><span class="sub">${esc(it.date)}</span><span class="tag g">${esc(it.tag || '功能')}</span></div>
-      <div>${esc(it.title)}</div>
-      <ul>${(it.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+      <div class="ver"><strong>v${esc(it.version)}</strong><span class="sub">${esc(it.date)}</span></div>
+      ${(it.sections || []).map((s) => `
+        <div class="ver" style="margin-top:6px"><span class="tag g">${esc(s.title)}</span></div>
+        <ul>${(s.items || []).map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`).join('')}
     </div>`).join('') || '<div class="empty">还没有更新记录。</div>';
+}
+
+/**
+ * 顶部提示条：内容与 GitHub Release 同源（都来自 CHANGELOG.md 最新那一段）。
+ * 「我知道了」记在 localStorage，按「版本:段落:序号」去重。
+ */
+function renderBanners(u, vi) {
+  const box = $('#updateBanners');
+  if (!box) return;
+  const latest = (u.items || [])[0];
+  const list = [];
+  if (vi && vi.latest && vi.upToDate === false) {
+    list.push({ key: 'ver:' + vi.latest, kind: 'blue', title: '可更新到 v' + vi.latest, text: '到「插件 → 发现 → 北邮数学答疑」点更新，重启 Harness 后生效。' });
+  }
+  if (latest) {
+    latest.sections.forEach((sec, i) => {
+      sec.items.forEach((t, j) => list.push({
+        key: 'chg:' + latest.version + ':' + i + ':' + j,
+        kind: i === 0 ? 'green' : 'blue',
+        title: 'v' + latest.version + ' · ' + sec.title,
+        text: String(t).replace(/\*\*/g, ''),
+      }));
+    });
+  }
+  const rest = list.filter((b) => localStorage.getItem('bmath-dismiss:' + b.key) !== '1').slice(0, 4);
+  box.innerHTML = rest.map((b) => `
+    <div class="notice ${b.kind}">
+      <div><h3>${esc(b.title)}</h3><p>${esc(b.text)}</p></div>
+      <button class="ghost" data-dismiss="${esc(b.key)}">我知道了</button>
+    </div>`).join('');
+  box.querySelectorAll('[data-dismiss]').forEach((btn) => btn.addEventListener('click', () => {
+    localStorage.setItem('bmath-dismiss:' + btn.dataset.dismiss, '1');
+    btn.closest('.notice').remove();
+  }));
 }
 
 function renderShare(s) {
@@ -571,6 +614,7 @@ async function load(keepQuiz) {
   const [m, u] = await Promise.all([api('mistakes'), api('updates')]);
   renderMistakes(m);
   renderUpdates(u);
+  renderBanners(u, s.versionInfo);
 }
 
 $('#bindNow').addEventListener('click', async () => {
