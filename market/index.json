@@ -5,8 +5,8 @@
     "zh": "北邮数学答疑"
   },
   "description": {
-    "en": "Agent preset plugin for BUPT math tutoring: 5874 real exam questions, per-API-key memory, learning dashboard.",
-    "zh": "北邮数学答疑 agent 预设插件：5874 道真题、API key 即用户名的跨设备记忆、学习档案面板。"
+    "zh": "北邮数学答疑 agent 预设插件：5874 道真题、用户名+密码的跨设备记忆、每轮至少 3 道题、学习档案面板。",
+    "en": "BUPT Math Tutor agent preset: 5874 past-paper problems, cross-device memory keyed by username + password, at least 3 problems per reply, and a study-profile dashboard."
   },
   "plugins": [
     {
@@ -16,8 +16,8 @@
         "zh": "北邮数学答疑"
       },
       "description": {
-        "en": "Persona-driven BUPT math tutor with local memory and web dashboard.",
-        "zh": "北邮数学学科统筹人人格，带本地记忆库与学习档案面板。"
+        "zh": "北邮数学答疑 agent 预设插件：5874 道真题、用户名+密码的跨设备记忆、每轮至少 3 道题、学习档案面板。",
+        "en": "BUPT Math Tutor agent preset: 5874 past-paper problems, cross-device memory keyed by username + password, at least 3 problems per reply, and a study-profile dashboard."
       },
       "icon": "./icons/bupt-math-tutor.svg",
       "author": "Mithrandir-s",
@@ -27,12 +27,12 @@
       },
       "versions": [
         {
-          "version": "2.7.5",
-          "publishTimestamp": 1796331503,
+          "version": "2.8.0",
+          "publishTimestamp": 1796332556,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "3562622781c32135a3032754e315f4e21ebecbea"
+            "commit": "36c4dd6baf48799c2b3b5d054530836882ce1f37"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
