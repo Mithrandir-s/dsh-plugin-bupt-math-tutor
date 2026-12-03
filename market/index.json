@@ -1,44 +1,44 @@
-{
-  "format": 1,
-  "title": {
-    "en": "BUPT Math Tutor",
-    "zh": "北邮数学答疑"
-  },
-  "description": {
-    "en": "Agent preset plugin for BUPT math tutoring: 5874 real exam questions, per-API-key memory, learning dashboard.",
-    "zh": "北邮数学答疑 agent 预设插件：5874 道真题、API key 即用户名的跨设备记忆、学习档案面板。"
-  },
-  "plugins": [
-    {
-      "name": "dsh-plugin-bupt-math-tutor",
-      "title": {
-        "en": "北邮数学答疑",
-        "zh": "北邮数学答疑"
-      },
-      "description": {
-        "en": "Persona-driven BUPT math tutor with local memory and web dashboard.",
-        "zh": "北邮数学学科统筹人人格，带本地记忆库与学习档案面板。"
-      },
-      "icon": "./icons/bupt-math-tutor.svg",
-      "author": "Mithrandir-s",
-      "homepage": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor",
-      "repository": {
-        "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git"
-      },
-      "versions": [
-        {
-          "version": "2.7.0",
-          "publishTimestamp": 1796328048,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "8bcff1e9fe20072e7b83118cccb3d92bd6c1323a"
-          },
-          "engines": {
-            "dsh": ">=0.2.2-rc.5"
-          }
-        }
-      ]
-    }
-  ]
+﻿{
+    "format":  1,
+    "title":  {
+                  "en":  "BUPT Math Tutor",
+                  "zh":  "北邮数学答疑"
+              },
+    "description":  {
+                        "en":  "Agent preset plugin for BUPT math tutoring: 5874 real exam questions, per-API-key memory, learning dashboard.",
+                        "zh":  "北邮数学答疑 agent 预设插件：5874 道真题、API key 即用户名的跨设备记忆、学习档案面板。"
+                    },
+    "plugins":  [
+                    {
+                        "name":  "dsh-plugin-bupt-math-tutor",
+                        "title":  {
+                                      "en":  "北邮数学答疑",
+                                      "zh":  "北邮数学答疑"
+                                  },
+                        "description":  {
+                                            "en":  "Persona-driven BUPT math tutor with local memory and web dashboard.",
+                                            "zh":  "北邮数学学科统筹人人格，带本地记忆库与学习档案面板。"
+                                        },
+                        "icon":  "./icons/bupt-math-tutor.svg",
+                        "author":  "Mithrandir-s",
+                        "homepage":  "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor",
+                        "repository":  {
+                                           "url":  "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git"
+                                       },
+                        "versions":  [
+                                         {
+                                             "version":  "2.7.1",
+                                             "publishTimestamp":  1796328354,
+                                             "source":  {
+                                                            "type":  "git",
+                                                            "url":  "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
+                                                            "commit":  "942c086fcb4a65af97552e6a6d0d17c780b0e48e"
+                                                        },
+                                             "engines":  {
+                                                             "dsh":  "\u003e=0.2.2-rc.5"
+                                                         }
+                                         }
+                                     ]
+                    }
+                ]
 }
