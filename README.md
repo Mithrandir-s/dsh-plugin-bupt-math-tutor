@@ -20,7 +20,7 @@ https://mithrandir-s.github.io/dsh-plugin-bupt-math-tutor/market/index.json
 
 ### 更新
 
-**插件 → 已安装 → 北邮数学答疑 → 版本 → 更新**。不需要重新添加索引源；更新记录见 [CHANGELOG.md](CHANGELOG.md)。
+**插件 → 发现 → 北邮数学答疑 →「查看更新」 → 更新**。不需要重新添加索引源；更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 > 安装失败先看地址是否能打开（浏览器里访问应返回一段 JSON）；GitHub Pages 发版后有约 1 分钟构建时间。
 

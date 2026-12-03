@@ -143,7 +143,7 @@ https://cdn.jsdelivr.net/gh/<你的用户名>/dsh-plugin-bupt-math-tutor@main/ma
 >
 > `@main` 有 CDN 缓存（通常几分钟）。想立刻生效，访问一次刷新接口：
 > `https://purge.jsdelivr.net/gh/<你的用户名>/dsh-plugin-bupt-math-tutor@main/market/index.json`
-> 插件面板的「一键更新」拿到新索引后也会直接调市场接口完成升级，不需要学生再动索引源。
+> 学生端更新路线：插件 → 发现 → 北邮数学答疑 →「查看更新」 → 更新（不用动索引源）。插件面板「更新日志 → 版本」的「一键更新」调用同一市场接口，是快捷入口。
 
 ### 办法 C：任意静态托管
 

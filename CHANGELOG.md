@@ -4,6 +4,12 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [2.8.2] - 2026-12-04
+
+### 变更
+- 更新路线统一为「插件 → 发现 → 北邮数学答疑 → 查看更新」，README、DETAIL、PUBLISH、面板提示文案全部对齐。
+- 面板「一键更新」按钮加提示：等价于「插件 → 发现 → 查看更新」。
+
 ## [2.8.1] - 2026-12-04
 
 ### 变更

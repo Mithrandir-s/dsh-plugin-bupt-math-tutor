@@ -8,7 +8,7 @@
  * 槽位：
  *   conversation.view        对话顶部「学习档案」页签
  *   settings.section         设置页「北邮数学答疑」区块
- *   plugins.bundle.config    插件详情页面板（插件 → 已安装 → 点本插件）
+ *   plugins.bundle.config    插件详情页面板（插件 → 发现 → 点本插件卡片）
  */
 window.__ModuleLoader__.load({
   id: "dsh-plugin-bupt-math-tutor",
