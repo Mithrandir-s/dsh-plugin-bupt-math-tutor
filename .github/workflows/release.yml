@@ -1,0 +1,51 @@
+name: release
+
+# 推 v* 标签即自动发版：从 CHANGELOG.md 里抽出对应版本的段落，生成 GitHub Release。
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          node - "$GITHUB_REF_NAME" <<'JS'
+          const fs = require('fs');
+          const tag = String(process.argv[2] || '').replace(/^v/, '');
+          const md = fs.readFileSync('CHANGELOG.md', 'utf8');
+          const lines = md.split(/\r?\n/);
+          const out = [];
+          let inside = false;
+          for (const line of lines) {
+            if (/^##\s+\[/.test(line)) {
+              if (inside) break;
+              if (line.includes('[' + tag + ']')) {
+                inside = true;
+                out.push(line);
+                continue;
+              }
+            }
+            if (inside) out.push(line);
+          }
+          const body = out.length ? out.join('\n').trim() : 'Release v' + tag;
+          fs.writeFileSync('RELEASE_NOTES.md', body + '\n');
+          console.log('notes for', tag, '->', body.length, 'chars');
+          JS
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: RELEASE_NOTES.md
+          name: v${{ github.ref_name }}
+          draft: false
+          prerelease: false

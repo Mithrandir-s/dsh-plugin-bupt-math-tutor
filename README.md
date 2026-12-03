@@ -83,6 +83,12 @@ node server/math-memory.mjs --data-dir ~/.dsh/math-tutor/users/U-6AA30A
 
 把这段命令填进任何 MCP 客户端的 stdio 配置，即可让别的 agent 复用同一份记忆库与题库。
 
+## 更新日志
+
+每个版本「加了什么、修了什么、题库新增多少题」都写在 [CHANGELOG.md](./CHANGELOG.md)，并同步发布在 [GitHub Releases](https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor/releases)。
+
+发版流程：改完代码 → 更新 `CHANGELOG.md` → 提交 → `git tag -a vX.Y.Z -m "vX.Y.Z"` → `git push --tags`，仓库的 GitHub Action（`.github/workflows/release.yml`）会自动把对应段落发布成 Release 说明。
+
 ## License
 
 MIT
