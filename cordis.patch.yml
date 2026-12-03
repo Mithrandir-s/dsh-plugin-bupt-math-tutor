@@ -1,9 +1,10 @@
-# 宿主行：客户端模块（client.js）只从「宿主 Loader 条目」扫描，preset 里的子条目
-# 不会被编进 __DSH_BOOT__，所以界面必须由这一行挂载（与 billion-context 的
-# bili-native 行同理）。答疑工具仍在 preset 作用域里注册。
+# 宿主行：DSH 的客户端模块注册表只认「根行名 == 包名」的条目（子路径行会被
+# resolveMeta 判成非 client row），所以这一行的 name 必须是精确包名，
+# 界面（client.js + /__bupt-math/ 面板）才进得了 __DSH_BOOT__。
+# 答疑工具在 preset 作用域里，由 dsh-plugin-bupt-math-tutor/preset 这一子路径行注册。
 - insert:
     - id: bupt-math-tutor-host
-      name: 'dsh-plugin-bupt-math-tutor/host'
+      name: 'dsh-plugin-bupt-math-tutor'
     - id: preset-bupt-math-tutor
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -82,6 +83,7 @@
                 - 每次输出前自检一遍：条件有没有漏、计算有没有跳步、出处标签是否合规（第 9 条七种格式 + 链接）、模版字段是否齐全、有没有超纲、**本轮给的题目是否达到 3 道（不够就补）**。
                 - 同一个人回来（报了和之前一样的学号/昵称）：直接接上他的档案，先问一句「上次你卡在 X，这次我们先看看那个过去没有」。
                 - 记忆库除了给你用，还是标准 MCP stdio 服务（server/math-memory.mjs）：同一份档案可以接到别的对话、别的 MCP 客户端，数据格式不变。
+                - 学生在面板「个性设置」里可以写自己的前缀与后缀：前缀是每次回答开头必须做到的事，后缀是结尾必须做到的事。系统会以【学生自设前缀/后缀】注进上下文，照做，优先级高于你的个人偏好，但不能违反课程边界与安全底线。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -98,7 +100,7 @@
               fetch: true
               searchTimeoutMs: 60000
           - id: math-tools
-            name: 'dsh-plugin-bupt-math-tutor'
+            name: 'dsh-plugin-bupt-math-tutor/preset'
             config:
               # 一人一库：用户名决定档案目录（ui 由规范化用户名派生），档案放 ~/.dsh/math-tutor/users/<uid>/。
               # 三项均可留空；需要固定到某台机器/某个人时填绝对路径或 env 变量名。

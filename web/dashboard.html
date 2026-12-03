@@ -290,6 +290,7 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
     <button data-tab="train">每日训练</button>
     <button data-tab="mistakes">错题本</button>
     <button data-tab="updates">更新日志</button>
+  <button data-tab="prefs">个性设置</button>
   </nav>
 
   <section id="view-history" hidden>
@@ -398,8 +399,23 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
       </div>
     </div>
   </section>
+  <section id="view-prefs" hidden>
+    <div class="card">
+      <h2 style="margin-top:0">个性设置：你的前缀与后缀</h2>
+      <div class="sub">写在这里的要求只对你生效，会跟着「用户名」走——换账号、换电脑、开新对话都还在。例如前缀写「每次先给一句结论，再展开」，后缀写「结尾用一张表总结考点」。</div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+        <label class="sub">前缀（每次回答开始前必须做到的事）</label>
+        <textarea id="prefPrefix" rows="3" maxlength="2000" placeholder="例如：先用一句话说结论；每道题标注用到哪一章的知识。" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.55);color:inherit;font-size:13px;resize:vertical"></textarea>
+        <label class="sub">后缀（每次回答结束前必须做到的事）</label>
+        <textarea id="prefSuffix" rows="3" maxlength="2000" placeholder="例如：最后给一道同考点的自测题；用表格列出本题三个易错点。" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.55);color:inherit;font-size:13px;resize:vertical"></textarea>
+        <div style="display:flex;gap:10px;align-items:center">
+          <button class="primary" id="savePrefs">保存到我的档案</button>
+          <span class="sub" id="prefNote"></span>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
-<div class="toast" id="toast"></div>
 
 <script>
 const API = (p) => new URL('/__bupt-math/api/' + p, location.href).toString();
@@ -647,7 +663,7 @@ async function startDaily() {
   renderQuiz(d);
   $('#trainNote').textContent = `今日三题 · ${d.date} · 已完成 ${d.done}/${d.total} · 每天固定这 3 题，做错自动进错题本`;
   document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === 'train'));
-  ['overview', 'train', 'mistakes', 'updates'].forEach((k) => { $('#view-' + k).hidden = k !== 'train'; });
+  ['overview', 'train', 'mistakes', 'updates', 'prefs'].forEach((k) => { $('#view-' + k).hidden = k !== 'train'; });
   const btn = $('#daily');
   if (btn) btn.textContent = `今日三题 ${Math.min(d.done, d.total)}/${d.total}`;
 }
@@ -727,9 +743,32 @@ $('#saveShare').addEventListener('click', async () => {
   if (r.ok) { toast('已保存'); load(true); } else { toast(r.error || '保存失败'); }
 });
 $('#shareSwitch').addEventListener('click', () => $('#shareSwitch').classList.toggle('on'));
+
+/* ── 个性设置：个人前缀/后缀（跟着用户名走，换设备也在） ── */
+let prefsLoaded = false;
+async function loadPrefs() {
+  const r = await api('prefs');
+  if (!r || !r.ok) return;
+  $('#prefPrefix').value = r.prefs.prefix || '';
+  $('#prefSuffix').value = r.prefs.suffix || '';
+  prefsLoaded = true;
+}
+$('#savePrefs').addEventListener('click', async () => {
+  const prefix = $('#prefPrefix').value.trim();
+  const suffix = $('#prefSuffix').value.trim();
+  const r = await api('prefs', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ prefix, suffix }),
+  });
+  $('#prefNote').textContent = r.ok ? '已保存，下一次回答就会生效' : (r.error || '保存失败');
+  if (r.ok) toast('个性设置已保存');
+});
+
 document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b));
-  ['overview', 'train', 'mistakes', 'updates'].forEach((k) => { $('#view-' + k).hidden = k !== b.dataset.tab; });
+  ['overview', 'train', 'mistakes', 'updates', 'prefs'].forEach((k) => { $('#view-' + k).hidden = k !== b.dataset.tab; });
+          if (b.dataset.tab === 'prefs') loadPrefs();
 }));
 
 load(false);

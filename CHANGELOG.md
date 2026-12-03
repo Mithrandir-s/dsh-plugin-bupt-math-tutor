@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [2.9.1] - 2026-12-04
+
+### 修复
+- **面板仍然不出现（真正的根因）**：DSH 的客户端模块注册表只认「根 Loader 行名 == 包名」，2.9.0 把根行写成 `dsh-plugin-bupt-math-tutor/host`（子路径），`resolveMeta()` 会直接判成非 client row，`client.js` 依旧进不了 `__DSH_BOOT__`。现在根行名改为精确包名 `dsh-plugin-bupt-math-tutor`（入口 `index.js` 转出 `host.js`），工具行改为子路径 `dsh-plugin-bupt-math-tutor/preset`（`preset.js`）。
+- `package.json` 的 `dsh.client` 补上 `immediately: true` 与 `inject` 依赖边（conversation / settings），客户端模块改为随启动图预取。
+
+### 新增
+- 面板新增「个性设置」页签：学生可以自己写**前缀**（每次回答开头必须做到的事）与**后缀**（结尾必须做到的事），存在自己的档案目录里，跟着用户名走；答疑时作为【学生自设前缀/后缀】注入上下文（`/__bupt-math/api/prefs`）。
+- 人格补一条：学生自设前缀/后缀优先遵守，但不得越过课程边界与安全底线。
+
 ## [2.9.0] - 2026-12-04
 
 ### 修复
