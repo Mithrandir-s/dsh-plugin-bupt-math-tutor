@@ -345,7 +345,7 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
     <div class="card updates">
       <div id="updateBanners"></div>
       <div class="vercard" id="verCard">
-        <div class="verhead"><h2 style="margin:0">版本</h2><button class="ghost" id="verCheck">重新检查</button></div>
+        <div class="verhead"><h2 style="margin:0">版本</h2><div style="display:flex;gap:8px"><button class="ghost" id="verUpdate" hidden>一键更新</button><button class="ghost" id="verCheck">重新检查</button></div></div>
         <div class="verframe">
           <div class="vericon" id="verIcon">✓</div>
           <div class="vermain">
@@ -710,6 +710,114 @@ function renderVersion(v) {
   });
   src.textContent = '来源信息：' + (v.source.repo || '') + ' · 索引 ' + (v.source.indexUrl || '') + ' · 许可证 ' + (v.source.license || '');
 }
+/* ---------- 插件市场更新 API（dshmarket 提供的同源更新接口，v1） ---------- */
+const PKG_NAME = 'dsh-plugin-bupt-math-tutor';
+
+async function marketCall(path, opts) {
+  const init = Object.assign({ credentials: 'same-origin', headers: { 'content-type': 'application/json' } }, opts || {});
+  const res = await fetch(path, init);
+  const body = await res.json().catch(function () { return {}; });
+  if (!res.ok) {
+    const err = new Error((body && (body.message || body.error)) || ('HTTP ' + res.status));
+    err.status = res.status;
+    err.body = body;
+    throw err;
+  }
+  return body;
+}
+
+/** 探测市场更新接口；不可用（未装 dsh-market / 版本太老）时返回 null，不影响其它功能。 */
+async function marketCheck() {
+  try {
+    const cap = await marketCall('/dsh-market/api/v1/capabilities');
+    if (!cap || typeof cap !== 'object') return null;
+    const sum = await marketCall('/dsh-market/api/v1/updates/summary');
+    const me = (sum.packages || []).filter(function (p) { return p && p.name === PKG_NAME; })[0] || null;
+    return { cap: cap, updatable: !!me, pkg: me, summary: sum };
+  } catch (e) {
+    return null;
+  }
+}
+
+function applyMarket(m) {
+  const btn = $('#verUpdate');
+  if (!btn) return;
+  if (!m || !m.updatable) { btn.hidden = true; return; }
+  const p = m.pkg || {};
+  const latest = p.latestVersion || p.targetVersion || '';
+  btn.hidden = false;
+  btn.disabled = false;
+  btn.textContent = latest ? '一键更新到 v' + latest : '一键更新';
+  btn.onclick = doMarketUpdate;
+  const icon = $('#verIcon');
+  if (icon) { icon.className = 'vericon new'; icon.textContent = '↓'; }
+  const title = $('#verTitle');
+  if (title && latest) title.innerHTML = '可更新到 <b>v' + esc(latest) + '</b>';
+}
+
+async function marketSync() {
+  const m = await marketCheck();
+  window.__market = m;
+  applyMarket(m);
+}
+
+async function pollOperation(id, tick) {
+  for (let i = 0; i < 150; i += 1) {
+    const got = await marketCall('/dsh-market/api/v1/operations?operationId=' + encodeURIComponent(id));
+    const op = got.operation || got;
+    if (tick) tick(op);
+    const st = op.state || op.status || '';
+    if (['succeeded', 'failed', 'cancelled', 'rolled-back', 'rolledback'].indexOf(st) >= 0) return op;
+    await new Promise(function (r) { setTimeout(r, 2000); });
+  }
+  throw new Error('更新超时，请到「插件 → 发现」查看进度');
+}
+
+async function doMarketUpdate() {
+  const btn = $('#verUpdate');
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '更新中…';
+  try {
+    let r;
+    try {
+      r = await marketCall('/dsh-market/api/v1/updates', { method: 'POST', body: JSON.stringify({ packageName: PKG_NAME }) });
+    } catch (e) {
+      const code = (e.body && (e.body.code || (e.body.operation && e.body.operation.failureCode))) || '';
+      if (code === 'RELEASE_TOO_FRESH' || code === 'VERSION_UNCHANGED') {
+        r = await marketCall('/dsh-market/api/v1/updates', { method: 'POST', body: JSON.stringify({ packageName: PKG_NAME, force: true }) });
+      } else {
+        throw e;
+      }
+    }
+    const id = r.operationId || (r.operation && r.operation.id) || '';
+    if (!id) throw new Error('市场未接受更新请求');
+    const op = await pollOperation(id, function (o) { btn.textContent = '更新中… ' + (o.state || ''); });
+    if ((op.state || op.status) !== 'succeeded') throw new Error(op.message || ('更新失败（' + (op.state || 'unknown') + '）'));
+    btn.textContent = '已更新，重启生效';
+    toast('已更新到 v' + ((op.installedVersion || '') + '，重启 Harness 后生效'));
+    const cap = (window.__market && window.__market.cap) || {};
+    if (cap.restart && cap.restart.supported) {
+      btn.textContent = '重启 Harness';
+      btn.disabled = false;
+      btn.onclick = async function () {
+        btn.disabled = true;
+        try {
+          await marketCall('/dsh-market/api/v1/restart', { method: 'POST', body: '{}' });
+          toast('正在重启…');
+        } catch (e) {
+          btn.disabled = false;
+          toast('自动重启不可用，请手动重启 Harness');
+        }
+      };
+    }
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = old;
+    toast('更新失败：' + ((e && e.message) || e));
+  }
+}
+
 async function loadVersion() {
   try { const v = await api('version'); window.__curVersion = v.current; renderVersion(v); } catch (e) { renderVersion(null); }
 }
@@ -722,6 +830,7 @@ async function checkVersion() {
     const r = await api('version/check', { method: 'POST' });
     window.__curVersion = r.current;
     renderVersion(r);
+    marketSync();
     toast(r.ok ? (r.upToDate === false ? '发现新版本 v' + r.latest : '已是最新版本') : '检查失败：' + (r.error || ''));
   } catch (e) {
     toast('检查失败');
@@ -738,6 +847,8 @@ $('#verFold').addEventListener('click', function () {
 });
 $('#verCheck').addEventListener('click', checkVersion);
 loadVersion();
+marketSync();
+setInterval(function () { if (!document.hidden) marketSync(); }, 10 * 60 * 1000);
 </script>
 </body>
 </html>
