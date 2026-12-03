@@ -321,7 +321,8 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
       <h2>按薄弱考点出题 · 做完自动更新掌握度</h2>
       <div class="chips" id="kpChips"></div>
       <div class="actions">
-        <button class="primary" id="gen">生成 3 道训练题</button>
+        <button class="primary" id="daily">今日三题</button>
+        <button id="gen">生成 3 道训练题</button>
         <span class="sub" id="trainNote"></span>
       </div>
     </div>
@@ -402,6 +403,10 @@ function statCard(k, v, unit, note, cls) {
 }
 
 function renderStats(s) {
+  api('daily').then((d) => {
+    const btn = $('#daily');
+    if (btn) btn.textContent = `今日三题 ${Math.min(d.done, d.total)}/${d.total}`;
+  }).catch(() => {});
   const active14 = s.timeline.reduce((a, b) => a + b.count, 0);
   const shareTxt = s.share.consent ? '<span class="green">已开启</span>' : '未开启';
   $('#stats').innerHTML = [
@@ -537,6 +542,8 @@ function renderShare(s) {
   $('#shareNote').textContent = s.share.consent ? `已开启 · 待上传 ${s.share.pending} 条` : '未开启 · 数据只在本机';
 }
 
+let quizMode = 'quiz';
+
 function renderQuiz(data) {
   const box = $('#quizBox');
   if (!data.questions || !data.questions.length) {
@@ -574,7 +581,7 @@ function renderQuiz(data) {
       await api('practice', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ id, kp: q.point || kpPick, subject: q.subject || '', correct: act === 'right' }),
+        body: JSON.stringify({ id, kp: q.point || kpPick, subject: q.subject || '', correct: act === 'right', mode: quizMode }),
       });
       toast(act === 'right' ? '已记录：掌握度 +' : '已记录：进错题本，下次重点练');
       el.style.opacity = '.55';
@@ -583,6 +590,17 @@ function renderQuiz(data) {
     }));
   });
   $('#trainNote').textContent = `考点：${data.kp} · 共 ${data.questions.length} 题 · 做完点「我会 / 不会」，掌握度会自动更新`;
+}
+
+async function startDaily() {
+  const d = await api('daily');
+  quizMode = 'daily';
+  renderQuiz(d);
+  $('#trainNote').textContent = `今日三题 · ${d.date} · 已完成 ${d.done}/${d.total} · 每天固定这 3 题，做错自动进错题本`;
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === 'train'));
+  ['overview', 'train', 'mistakes', 'updates'].forEach((k) => { $('#view-' + k).hidden = k !== 'train'; });
+  const btn = $('#daily');
+  if (btn) btn.textContent = `今日三题 ${Math.min(d.done, d.total)}/${d.total}`;
 }
 
 async function load(keepQuiz) {
@@ -641,6 +659,7 @@ $('#copyDir').addEventListener('click', async () => {
     toast('档案路径已复制');
   } catch { toast(cache?.dir || ''); }
 });
+$('#daily').addEventListener('click', () => { startDaily().catch((e) => toast('抽题失败：' + e.message)); });
 $('#gen').addEventListener('click', async () => {
   const data = await api('quiz?kp=' + encodeURIComponent(kpPick) + '&n=3');
   renderQuiz(data);

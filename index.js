@@ -28,6 +28,7 @@ import {
 } from './lib/report.mjs';
 import { createDashboard } from './lib/dashboard.mjs';
 import { peerStatsPath, loadPeerInsights, remindersFor, topErrors, peerHeadline } from './lib/insights.mjs';
+import { todayKey, stripAnswer, dailyQuestions, countDailyDone, loadBank } from './lib/daily.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PREFIX = 'math_';
@@ -470,6 +471,55 @@ export function apply(ctx, config = {}) {
         errs.length ? `最常见错型：${errs.map((x) => `${x.k}(${x.n})`).join('、')}` : '',
         '提醒用法：讲这个知识点前先点一句「不少同学栽在……」，再给针对性训练。',
       ].filter(Boolean).join('\n');
+    },
+  }));
+
+  /* ------------------------------------------------------------- 每日三题 */
+
+  register(defineTool({
+    name: 'math_daily',
+    description:
+      '今日三题：按这位同学的薄弱考点抽 3 道固定练习题（同一天同一个人永远是这 3 题），并给出他今天的完成度。学生问"今天练什么/每日三题/有没有题做"时调用。',
+    parameters: {
+      n: { type: 'integer', description: '抽几题，默认 3' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      const who0 = identity();
+      const inst = memoryFor(who0.uid);
+      const db = readStore(inst.dir) || {};
+      const acc = new Map();
+      for (const rows of Object.values(db.mastery || {})) {
+        for (const [kp, row] of Object.entries(rows || {})) {
+          const w = Math.max(1, Number(row.evidence) || 1);
+          const cur = acc.get(kp) || { kp, sum: 0, w: 0 };
+          cur.sum += (Number(row.level) || 0) * w;
+          cur.w += w;
+          acc.set(kp, cur);
+        }
+      }
+      const weak = [...acc.values()]
+        .filter((x) => x.w >= 2)
+        .map((x) => ({ kp: x.kp, avg: x.sum / x.w }))
+        .sort((a, b) => a.avg - b.avg)
+        .slice(0, 5)
+        .map((x) => x.kp);
+      const date = todayKey();
+      const all = loadBank(join(HERE, 'data', 'bank.json')).filter((q) => q && q.kind !== 'answer'
+        && !/^【(解析|答案|详解|分析)】/.test(String(q.stem || '').trim())
+        && String(q.stem || '').trim().length >= 12);
+      const n = Math.max(1, Math.min(5, Number(args.n) || 3));
+      const picked = dailyQuestions({ all, weak, uid: who0.uid, date, n });
+      if (!picked.length) return '题库还没装好，今天的每日三题先跳过（不影响答疑）。';
+      const done = countDailyDone(inst.dir, date);
+      return [
+        `今日三题（${date}）· 已完成 ${done}/${n}${weak.length ? ` · 薄弱点：${weak.slice(0, 3).join('、')}` : ''}`,
+        '',
+        ...picked.map((q, i) => `${i + 1}. 〔${q.point || '综合'}〕${stripAnswer(q.stem).slice(0, 400)}
+   出自：${q.id} · ${q.subject || ''} ${q.years || ''}`),
+        '',
+        '让学生按顺序做，把答案或卡点发回来；我会按结果更新掌握度、把错的写进错题本。',
+      ].join('\n');
     },
   }));
 
