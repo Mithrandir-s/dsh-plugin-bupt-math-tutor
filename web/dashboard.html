@@ -285,10 +285,36 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
 
   <nav>
     <button class="on" data-tab="overview">概览</button>
+    <button data-tab="history">学习足迹</button>
     <button data-tab="train">每日训练</button>
     <button data-tab="mistakes">错题本</button>
     <button data-tab="updates">更新日志</button>
   </nav>
+
+  <section id="view-history" hidden>
+    <div class="cols">
+      <div class="card">
+        <h2>问过的考点 · 盲区排行 <span class="sub" id="histNote" style="font-weight:400"></span></h2>
+        <div class="sub" style="margin-bottom:10px">按「提问次数 + 错题×1.5」排序，跨对话、跨设备累加；只统计你自己。</div>
+        <table>
+          <thead><tr><th>考点</th><th style="width:72px">问过</th><th style="width:72px">错题</th><th style="width:104px">最近一次</th></tr></thead>
+          <tbody id="histPoints"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>近 30 天提问频率</h2>
+        <div class="spark" id="histSpark"></div>
+        <div class="sub" id="histSparkNote" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>最近问过的问题（点开对话可继续追问）</h2>
+      <table>
+        <thead><tr><th style="width:112px">时间</th><th>主题</th><th style="width:260px">考点</th></tr></thead>
+        <tbody id="histRecent"></tbody>
+      </table>
+    </div>
+  </section>
 
   <section id="view-overview">
     <div class="cols">
@@ -473,6 +499,27 @@ function renderMistakes(m) {
     : '<div class="empty">还没有别的同学共享错因。开启学情共享后，这里会慢慢长出来。</div>';
 }
 
+function renderHistory(h) {
+  const t = h.totals || {};
+  $('#histNote').textContent = `· 共 ${t.asks || 0} 次答疑 · ${t.points || 0} 个考点 · ${t.mistakes || 0} 条错题`;
+  const pts = h.points || [];
+  $('#histPoints').innerHTML = pts.length
+    ? pts.map((x) => `<tr><td>${esc(x.kp)}</td><td>${x.asks}</td><td>${x.mistakes}</td><td class="sub">${esc(x.last || '-')}</td></tr>`).join('')
+    : '<tr><td colspan="4"><div class="empty">还没有提问记录。绑定 API key、开始答疑之后，这里会按考点自动汇总（跨对话、跨设备都在）。</div></td></tr>';
+  const days = h.days || [];
+  const max = Math.max(1, ...days.map((d) => d[1]));
+  $('#histSpark').innerHTML = days.length
+    ? days.map(([d, n]) => `<i style="height:${Math.max(4, Math.round((n / max) * 100))}%" title="${esc(d)} · ${n} 次"></i>`).join('')
+    : '<div class="empty">暂无提问记录</div>';
+  $('#histSparkNote').textContent = days.length
+    ? `近 ${days.length} 天有 ${days.reduce((s, d) => s + d[1], 0)} 次提问，最活跃 ${days.slice().sort((a, b) => b[1] - a[1])[0][0]}`
+    : '还没有提问记录';
+  const recent = h.recent || [];
+  $('#histRecent').innerHTML = recent.length
+    ? recent.map((x) => `<tr><td class="sub">${esc(x.at)}</td><td>${esc(x.topic)}</td><td class="sub">${esc((x.kp || []).join(' / ') || '-')}</td></tr>`).join('')
+    : '<tr><td colspan="3"><div class="empty">暂无</div></td></tr>';
+}
+
 function renderPeer(s) {
   const p = s.peer;
   if (!p || !p.topStuck || !p.topStuck.length) {
@@ -629,8 +676,9 @@ async function load(keepQuiz) {
   renderChips(s);
   renderShare(s);
   if (!keepQuiz) $('#quizBox').innerHTML = '';
-  const [m, u] = await Promise.all([api('mistakes'), api('updates')]);
+  const [m, u, hist] = await Promise.all([api('mistakes'), api('updates'), api('history')]);
   renderMistakes(m);
+  renderHistory(hist);
   renderUpdates(u);
   renderBanners(u, s.versionInfo);
 }

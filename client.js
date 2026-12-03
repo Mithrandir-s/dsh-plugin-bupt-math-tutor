@@ -291,6 +291,30 @@ window.__ModuleLoader__.load({
           }
         );
       });
+
+      // 插件详情页（插件 → 已安装 → 点击本插件）里直接嵌我们的面板，
+      // 和 billion-context 一样是「点进插件就能用」的常驻入口。
+      ctx.slots.inject("plugins.bundle.config", function () {
+        return ctx.slots.register(
+          { name: "plugins.bundle.config", key: "dsh-plugin-bupt-math-tutor", locale: NS },
+          function () {
+            var state = useState(0);
+            var tick = state[1];
+            return shell(
+              bindCard(t, function () {
+                tick(function (n) {
+                  return n + 1;
+                });
+              }),
+              h(
+                "div",
+                { style: { flex: "1 1 auto", minHeight: 0, display: "flex" } },
+                frame("settings", { minHeight: "560px" })
+              )
+            );
+          }
+        );
+      });
     }
 
     exports.apply = apply;
