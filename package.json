@@ -1,0 +1,55 @@
+{
+  "name": "dsh-plugin-bupt-math-tutor",
+  "version": "2.6.2",
+  "description": "北邮数学答疑：一人一库的数学 agent 插件。用户名由学生自己的 API key 指纹生成，换设备/换对话都能接上同一份学习档案；内置 5874 道北邮/考研/竞赛真题，带学习档案面板、每日训练、错题本、跨对话回忆、与「同学易错点」互助提醒，以及发布端一键自动汇聚。",
+  "type": "module",
+  "license": "MIT",
+  "author": "BUPT Math Tutor",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "agent-preset",
+    "math",
+    "tutor",
+    "bupt"
+  ],
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./server/math-memory.mjs": "./server/math-memory.mjs"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "server",
+    "web",
+    "data/bank.json",
+    "data/comp.json",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh-tools": ">=0.1.0"
+  }
+}

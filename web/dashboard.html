@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>北邮数学答疑 · 学习档案</title>
+<style>
+/* 北邮数学答疑 · 学习档案 —— 视觉层
+   目标：深色仪表盘质感，对齐 billion-context 的信息密度与留白。
+   只负责样式，所有交互钩子（id / class）与脚本约定不变。 */
+:root{
+  --bg:#0a0b0e;
+  --surface:#131519;
+  --surface-2:#191c22;
+  --surface-3:#1f232b;
+  --line:rgba(255,255,255,.065);
+  --line-strong:rgba(255,255,255,.11);
+  --txt:#e9edf4;
+  --dim:#939cab;
+  --faint:#646d7c;
+  --green:#46d99b;
+  --blue:#5ea8ff;
+  --violet:#a98bff;
+  --amber:#ffc75a;
+  --red:#ff7a7a;
+  --radius:16px;
+  --shadow:0 1px 2px rgba(0,0,0,.35), 0 10px 30px -18px rgba(0,0,0,.9);
+  --font:"Segoe UI Variable","Segoe UI","Microsoft YaHei",system-ui,-apple-system,"PingFang SC",sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100vh;color:var(--txt);font:14px/1.6 var(--font);
+  background:
+    radial-gradient(1100px 520px at 12% -8%, rgba(94,168,255,.10), transparent 60%),
+    radial-gradient(900px 460px at 92% -12%, rgba(169,139,255,.09), transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+  -webkit-font-smoothing:antialiased;
+}
+body.embed{background:transparent}
+::selection{background:rgba(94,168,255,.28)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#262b34;border-radius:99px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:#333a46;background-clip:content-box}
+
+.wrap{max-width:1180px;margin:0 auto;padding:26px 26px 56px}
+body.embed .wrap{padding:14px 14px 32px}
+
+/* ── 页头 ─────────────────────────────────────────── */
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.idline{display:flex;align-items:center;gap:12px;min-width:0}
+.avatar{
+  width:42px;height:42px;border-radius:13px;flex:none;display:grid;place-items:center;
+  font-weight:700;font-size:17px;color:#dbe9ff;letter-spacing:.5px;
+  background:linear-gradient(145deg,#27467f,#16233d 62%,#0d1526);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 6px 16px -8px rgba(0,0,0,.9);
+}
+h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.15px;line-height:1.3}
+.sub{color:var(--dim);font-size:12.5px}
+header .sub{margin-top:2px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);
+  border:1px solid var(--line-strong);border-radius:99px;padding:4px 11px;background:rgba(255,255,255,.02)}
+.badge:before{content:"";width:6px;height:6px;border-radius:99px;background:#5b6472}
+.badge.ok{color:#a9f2d3;border-color:rgba(70,217,155,.3);background:rgba(70,217,155,.08)}
+.badge.ok:before{background:var(--green);box-shadow:0 0 8px rgba(70,217,155,.8)}
+.badge.warn{color:#ffe1a8;border-color:rgba(255,199,90,.3);background:rgba(255,199,90,.08)}
+.badge.warn:before{background:var(--amber)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* ── 按钮与输入 ───────────────────────────────────── */
+button{
+  font:inherit;font-size:12.5px;cursor:pointer;color:var(--txt);
+  background:linear-gradient(180deg,#20242c,#1a1d24);
+  border:1px solid var(--line-strong);border-radius:10px;padding:7px 14px;
+  transition:background .15s,border-color .15s,transform .1s,box-shadow .15s;
+}
+button:hover{background:linear-gradient(180deg,#262b34,#1e222a);border-color:rgba(255,255,255,.16)}
+button:active{transform:translateY(1px)}
+button:focus-visible{outline:2px solid rgba(94,168,255,.55);outline-offset:2px}
+button.primary{
+  background:linear-gradient(180deg,#2f6fc4,#24558f);border-color:#3f7fd4;color:#eaf3ff;
+  box-shadow:0 6px 18px -10px rgba(59,130,246,.9);
+}
+button.primary:hover{background:linear-gradient(180deg,#3579d2,#28609e)}
+button.ghost{background:transparent;border-color:var(--line)}
+button.ghost:hover{background:rgba(255,255,255,.04)}
+input{font:inherit;color:var(--txt);background:#0e1014;border:1px solid var(--line-strong);
+  border-radius:10px;padding:8px 12px;min-width:0;transition:border-color .15s,box-shadow .15s}
+input::placeholder{color:var(--faint)}
+input:focus{outline:0;border-color:rgba(94,168,255,.65);box-shadow:0 0 0 3px rgba(94,168,255,.15)}
+
+/* ── 卡片与指标 ───────────────────────────────────── */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:14px;margin-bottom:22px}
+.card{
+  background:linear-gradient(180deg,rgba(255,255,255,.022),transparent 42%),var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;
+  box-shadow:var(--shadow);margin-bottom:14px;
+}
+section.card{margin-bottom:0}
+.grid .card{margin-bottom:0}
+.card:hover{border-color:rgba(255,255,255,.10)}
+.stat{position:relative;overflow:hidden;transition:border-color .15s,transform .15s}
+.stat:hover{transform:translateY(-1px)}
+.stat .k{color:var(--dim);font-size:12px;letter-spacing:.02em;margin-bottom:9px;display:flex;align-items:center;gap:7px}
+.stat .k .dot{width:6px;height:6px;border-radius:99px;background:#4a5260;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.03)}
+.stat .k .dot.blue{background:var(--blue)}
+.stat .k .dot.green{background:var(--green)}
+.stat .k .dot.violet{background:var(--violet)}
+.stat .k .dot.amber{background:var(--amber)}
+.stat .k .dot.red{background:var(--red)}
+.stat .v{font-size:29px;font-weight:680;line-height:1.05;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.stat .v small{font-size:12.5px;font-weight:600;color:var(--dim);margin-left:3px;letter-spacing:0}
+.stat .note{color:var(--faint);font-size:11.5px;line-height:1.5;margin-top:9px}
+.green{color:var(--green)}.blue{color:var(--blue)}.amber{color:var(--amber)}
+.red{color:var(--red)}.violet{color:var(--violet)}.dim{color:var(--dim)}
+
+/* ── 页签 ─────────────────────────────────────────── */
+nav{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:4px 0 20px;flex-wrap:wrap}
+nav button{border:0;border-radius:0;background:transparent;padding:10px 14px 11px;color:var(--dim);
+  font-size:13px;border-bottom:2px solid transparent;margin-bottom:-1px}
+nav button:hover{background:transparent;color:var(--txt)}
+nav button.on{color:#fff;border-bottom-color:var(--blue);font-weight:600}
+
+/* ── 版块标题 ─────────────────────────────────────── */
+h2{font-size:12px;color:var(--dim);font-weight:650;letter-spacing:.055em;text-transform:uppercase;
+  margin:0 0 12px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+h2 .sub{text-transform:none;letter-spacing:0;font-weight:400}
+
+/* ── 图表、列表、表格 ─────────────────────────────── */
+.cols{display:grid;grid-template-columns:1.25fr .9fr;gap:14px;margin-bottom:14px}
+.cols>.card{margin-bottom:0}
+@media (max-width:860px){.cols{grid-template-columns:1fr}}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.045)}
+.row:last-child{border-bottom:0;padding-bottom:2px}
+.row:first-child{padding-top:0}
+.row .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.row .num{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:99px;background:#20242c;overflow:hidden;flex:1;max-width:200px;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2f8a66,var(--green));transition:width .4s ease}
+.bar.low i{background:linear-gradient(90deg,#8a6a24,var(--amber))}
+.bar.bad i{background:linear-gradient(90deg,#8a3434,var(--red))}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+th{color:var(--faint);font-weight:600;text-align:left;padding:7px 9px;font-size:11px;
+  letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid var(--line)}
+td{padding:10px 9px;border-bottom:1px solid rgba(255,255,255,.045);vertical-align:top;font-size:12.8px}
+td:first-child,th:first-child{padding-left:2px}
+tr:last-child td{border-bottom:0}
+tbody tr{transition:background .12s}
+tbody tr:hover td{background:rgba(255,255,255,.018)}
+.tag{display:inline-block;padding:2px 8px;border-radius:7px;background:#20242c;color:#aab4c4;
+  font-size:11px;line-height:1.6;margin:1px 4px 1px 0;white-space:nowrap;border:1px solid transparent}
+.tag.b{color:#b4d4ff;background:rgba(59,130,246,.14);border-color:rgba(59,130,246,.22)}
+.tag.g{color:#a9f2d3;background:rgba(70,217,155,.13);border-color:rgba(70,217,155,.2)}
+.tag.a{color:#ffe1a8;background:rgba(255,199,90,.13);border-color:rgba(255,199,90,.2)}
+.tag.v{color:#d6c7ff;background:rgba(169,139,255,.13);border-color:rgba(169,139,255,.2)}
+
+/* ── 训练题 ───────────────────────────────────────── */
+.q{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px;background:var(--surface);box-shadow:var(--shadow)}
+.q .meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.q .stem{white-space:pre-wrap;font-size:13.5px;line-height:1.75;max-height:260px;overflow:auto;color:#e2e8f2}
+.q .ans{display:none;margin-top:12px;padding:12px 14px;border-radius:11px;background:#0e1116;
+  border:1px solid var(--line);white-space:pre-wrap;font-size:13px;line-height:1.75;color:#c8ded2;max-height:340px;overflow:auto}
+.q .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+
+/* ── 标签、活跃度、空态 ───────────────────────────── */
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.chip{border:1px solid var(--line);background:var(--surface-2);border-radius:99px;padding:6px 14px;
+  font-size:12.5px;color:var(--dim);cursor:pointer;transition:.15s}
+.chip:hover{color:var(--txt);border-color:var(--line-strong)}
+.chip.on{border-color:rgba(94,168,255,.65);color:#dbeaff;background:rgba(59,130,246,.16)}
+.spark{display:flex;align-items:flex-end;gap:5px;height:60px;margin-top:10px}
+.spark i{flex:1;background:#252a33;border-radius:4px 4px 0 0;min-height:3px;transition:background .15s}
+.spark i.hot{background:linear-gradient(180deg,#5ea8ff,#2a5f9e)}
+.empty{color:var(--faint);text-align:center;padding:30px 0;font-size:12.5px;
+  border:1px dashed rgba(255,255,255,.07);border-radius:12px;background:rgba(255,255,255,.012)}
+
+/* ── 更新日志与共享 ───────────────────────────────── */
+.updates .item{padding:13px 0;border-bottom:1px solid rgba(255,255,255,.045)}
+.updates .item:last-child{border-bottom:0;padding-bottom:4px}
+.updates .ver{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
+.updates .ver b{font-size:13.5px;font-weight:650}
+.updates ul{margin:6px 0 0;padding-left:19px;color:var(--dim);font-size:12.8px;line-height:1.7}
+.updates li{margin:2px 0}
+.share{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.share input{flex:1;min-width:240px}
+.share .switch{flex:none}
+.switch{position:relative;width:42px;height:23px;border-radius:99px;background:#2a2f39;cursor:pointer;
+  flex:none;transition:.18s;box-shadow:inset 0 1px 3px rgba(0,0,0,.5)}
+.switch:after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:99px;
+  background:#8a94a6;transition:.18s;box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.switch.on{background:rgba(70,217,155,.32)}
+.switch.on:after{left:22px;background:var(--green)}
+
+/* ── 提示与绑定卡 ─────────────────────────────────── */
+[style*="border-color:#3b82f6"]{border:1px solid rgba(94,168,255,.45)!important}
+.card.bind{
+  border:1px solid rgba(94,168,255,.42);
+  background:linear-gradient(180deg,rgba(59,130,246,.15),rgba(59,130,246,.04) 60%),var(--surface);
+  box-shadow:0 0 0 1px rgba(94,168,255,.06), var(--shadow);
+  margin-bottom:16px;
+}
+.card.bind h2{color:#a9c9f5}
+.card.bind input{max-width:100%}
+.fine{color:var(--dim);font-size:12.5px;line-height:1.7}
+.toast{
+  position:fixed;right:22px;bottom:22px;z-index:50;
+  background:rgba(26,30,38,.95);border:1px solid var(--line-strong);border-radius:11px;
+  padding:10px 16px;font-size:12.5px;color:var(--txt);opacity:0;transform:translateY(6px);
+  transition:opacity .2s,transform .2s;pointer-events:none;box-shadow:0 16px 40px -20px rgba(0,0,0,.95);
+  backdrop-filter:blur(8px);
+}
+.toast.on{opacity:1;transform:none}
+
+@media (max-width:640px){
+  .wrap{padding:18px 14px 40px}
+  h1{font-size:16px}
+  .stat .v{font-size:25px}
+  th:nth-child(3),td:nth-child(3){display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="idline">
+      <div class="avatar" id="ava">Σ</div>
+      <div>
+        <h1>北邮数学答疑 · 学习档案</h1>
+        <div class="sub" id="who">正在读取档案…</div>
+      </div>
+    </div>
+    <div class="actions">
+      <span class="badge" id="syncBadge" hidden></span>
+      <button class="ghost" id="refresh">刷新</button>
+      <button class="ghost" id="copyDir">复制档案路径</button>
+    </div>
+  </header>
+
+  <section id="bind" class="card bind" style="display:none">
+    <h2>第一步 · 绑定你自己的 API key</h2>
+    <p class="fine" style="font-size:13px;line-height:1.7;margin:6px 0 12px">
+      用你自己的 API key 生成用户名。绑定后，<b>同一个 key 在任何电脑、任何新对话</b>里都会自动接上你之前问过的题、错题和画像；
+      换 key 就是换一份档案。明文 key 只在你的电脑上转成指纹，不会保存、不会上传。
+    </p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input id="apiKey" type="password" placeholder="粘贴你的 API key（sk-…）" style="flex:1;min-width:260px">
+      <button id="bindNow">绑定并恢复历史</button>
+    </div>
+    <div class="fine" id="bindMsg" style="margin-top:8px"></div>
+  </section>
+
+  <section class="grid" id="stats"></section>
+
+  <nav>
+    <button class="on" data-tab="overview">概览</button>
+    <button data-tab="train">每日训练</button>
+    <button data-tab="mistakes">错题本</button>
+    <button data-tab="updates">更新日志</button>
+  </nav>
+
+  <section id="view-overview">
+    <div class="cols">
+      <div class="card">
+        <h2>薄弱考点（掌握度从低到高）</h2>
+        <div id="weak"></div>
+      </div>
+      <div class="card">
+        <h2>近 14 天答疑活跃度</h2>
+        <div class="spark" id="spark"></div>
+        <div class="sub" style="margin-top:8px" id="sparkNote"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>学伴高频卡点 <span class="sub" id="peerNote" style="font-weight:400"></span></h2>
+      <div class="sub" style="margin-bottom:10px">来自所有同学匿名汇总的知识点卡点（只含知识点与次数，不含姓名、学号、题目原文）。</div>
+      <div id="peerStuck"></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>最近答疑（换设备、换对话都会接着这里）</h2>
+      <table>
+        <thead><tr><th style="width:112px">时间</th><th>主题</th><th>考点</th><th>卡点</th></tr></thead>
+        <tbody id="recent"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="view-train" hidden>
+    <div class="card">
+      <h2>按薄弱考点出题 · 做完自动更新掌握度</h2>
+      <div class="chips" id="kpChips"></div>
+      <div class="actions">
+        <button class="primary" id="gen">生成 3 道训练题</button>
+        <span class="sub" id="trainNote"></span>
+      </div>
+    </div>
+    <div id="quizBox" style="margin-top:14px"></div>
+  </section>
+
+  <section id="view-mistakes" hidden>
+    <div class="cols">
+      <div class="card">
+        <h2>我的错题本（最近 20 条）</h2>
+        <div id="mine"></div>
+      </div>
+      <div class="card">
+        <h2>学伴共性错因（匿名聚合）</h2>
+        <div id="peers"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-updates" hidden>
+    <div class="card updates">
+      <h2>更新日志 · 每次都告诉你更新了什么、题库加了多少题</h2>
+      <div id="updates"></div>
+      <h2 style="margin-top:18px">学情共享（默认关闭）</h2>
+      <div class="sub">开启后只会上报「课程 / 知识点 / 卡点类型 / 时间」，不含 API key、学号、题目原文。随时可以关。</div>
+      <div class="share">
+        <div class="switch" id="shareSwitch"></div>
+        <input id="endpoint" placeholder="回流地址，例如 https://stats.example.com/events">
+        <button class="primary" id="saveShare">保存</button>
+        <span class="sub" id="shareNote"></span>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const API = (p) => new URL('/__bupt-math/api/' + p, location.href).toString();
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pct = (v) => Math.round((Number(v) || 0) * 100);
+let cache = null;
+let kpPick = '';
+
+if (new URLSearchParams(location.search).has('embed')) document.body.classList.add('embed');
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('on'), 1800);
+}
+
+async function api(path, opts) {
+  const res = await fetch(API(path), opts);
+  return res.json();
+}
+
+function statCard(k, v, unit, note, cls) {
+  return `<div class="card stat"><div class="k"><i class="dot ${cls || ''}"></i>${k}</div>
+    <div class="v ${cls || ''}">${v}<small>${unit || ''}</small></div>
+    <div class="note">${note || ''}</div></div>`;
+}
+
+function renderStats(s) {
+  const active14 = s.timeline.reduce((a, b) => a + b.count, 0);
+  const shareTxt = s.share.consent ? '<span class="green">已开启</span>' : '未开启';
+  $('#stats').innerHTML = [
+    statCard('题库总量', s.bank.total, ' 题', `${s.bank.subjects} 个科目 · 含考研与竞赛真题`, 'blue'),
+    statCard('你的答疑', s.stats.records, ' 次', `近 14 天 ${active14} 次 · 出题 ${s.stats.problems} 道`, 'green'),
+    statCard('平均掌握度', s.mastery.avg, '%', `${s.mastery.count} 个考点有记录`, 'violet'),
+    statCard('错题本', s.stats.mistakes, ' 条', `最近一次：${s.stats.lastAt ? s.stats.lastAt.slice(0, 10) : '还没有'}`, 'amber'),
+    statCard('学伴共性错因', s.sharedTotal, ' 条', '匿名共享，只含错法不含身份', 'dim'),
+    statCard('学情共享', s.share.consent ? '开' : '关', '', shareTxt + (s.share.pending ? ` · 待上传 ${s.share.pending} 条` : ''), s.share.consent ? 'green' : 'dim'),
+  ].join('');
+}
+
+function barCls(level) { return level < 0.4 ? 'bar bad' : level < 0.7 ? 'bar low' : 'bar'; }
+
+function renderWeak(s) {
+  const list = s.mastery.weak;
+  $('#weak').innerHTML = list.length ? list.map((x) => `
+    <div class="row">
+      <div class="name" title="${esc(x.kp)}">${esc(x.kp)}</div>
+      <div class="${barCls(x.level)}"><i style="width:${pct(x.level)}%"></i></div>
+      <div class="sub" style="width:42px;text-align:right">${pct(x.level)}%</div>
+    </div>`).join('') : '<div class="empty">还没有掌握度记录。去「每日训练」做几道题，这里就会长出来。</div>';
+}
+
+function renderSpark(s) {
+  const max = Math.max(1, ...s.timeline.map((x) => x.count));
+  $('#spark').innerHTML = s.timeline.map((x) => {
+    const h = Math.max(3, Math.round((x.count / max) * 50));
+    return `<i class="${x.count ? 'hot' : ''}" style="height:${h}px" title="${x.date} · ${x.count} 次"></i>`;
+  }).join('');
+  $('#sparkNote').textContent = `最近一次答疑：${s.stats.lastAt ? s.stats.lastAt.slice(0, 16).replace('T', ' ') : '暂无'}`;
+}
+
+function renderRecent(s) {
+  $('#recent').innerHTML = s.recent.length ? s.recent.map((r) => `
+    <tr>
+      <td class="sub">${esc(r.ts)}</td>
+      <td>${esc(r.topic)}</td>
+      <td>${(r.kp || []).map((k) => `<span class="tag b">${esc(k)}</span>`).join('') || '<span class="dim">—</span>'}</td>
+      <td>${(r.stuck || []).map((k) => `<span class="tag a">${esc(k)}</span>`).join('') || '<span class="dim">—</span>'}</td>
+    </tr>`).join('') : '<tr><td colspan="4" class="empty">还没有答疑记录。开始问第一道题吧。</td></tr>';
+}
+
+function renderChips(s) {
+  const list = s.mastery.weak.length ? s.mastery.weak : [];
+  if (!kpPick) kpPick = list[0]?.kp || '';
+  $('#kpChips').innerHTML = list.map((x) => `<button class="chip ${x.kp === kpPick ? 'on' : ''}" data-kp="${esc(x.kp)}">${esc(x.kp)} · ${pct(x.level)}%</button>`).join('')
+    || '<span class="sub">还没有薄弱点，先随便抽题试试。</span>';
+  document.querySelectorAll('#kpChips .chip').forEach((el) => el.addEventListener('click', () => {
+    kpPick = el.dataset.kp;
+    renderChips(cache);
+  }));
+}
+
+function renderMistakes(m) {
+  $('#mine').innerHTML = m.mine.length ? m.mine.map((x) => `
+    <div class="row" style="display:block">
+      <div><span class="tag b">${esc(x.kp || '未标注')}</span><span class="tag a">${esc(x.type || '错型未记')}</span><span class="sub">${esc(x.at)}</span></div>
+      <div style="margin-top:4px">${esc(x.symptom || '（没有记录错法原文）')}</div>
+      ${x.fix ? `<div class="sub" style="margin-top:2px">改法：${esc(x.fix)}</div>` : ''}
+    </div>`).join('') : '<div class="empty">错题本是空的。每次答疑结束时记录错法，这里会自动积累。</div>';
+  $('#peers').innerHTML = m.peers.peers.length ? m.peers.peers.map((x) => `
+    <div class="row"><div class="name">${esc(x.kp)}</div><div class="sub">${x.n} 位同学踩过</div></div>`).join('')
+    : '<div class="empty">还没有别的同学共享错因。开启学情共享后，这里会慢慢长出来。</div>';
+}
+
+function renderPeer(s) {
+  const p = s.peer;
+  if (!p || !p.topStuck || !p.topStuck.length) {
+    $('#peerNote').textContent = '';
+    $('#peerStuck').innerHTML = '<div class="empty">还没有跨用户汇总。发布者运行 hub 后，这里会显示「同学们最常卡在哪」。</div>';
+    return;
+  }
+  $('#peerNote').textContent = `· ${p.users} 位同学 · ${p.events} 条学情 · 覆盖 ${p.days} 天`;
+  const max = Math.max(1, ...p.topStuck.map((x) => x.n));
+  $('#peerStuck').innerHTML = p.topStuck.map((x) => `
+    <div class="row">
+      <div class="name" title="${esc(x.k)}">${esc(x.k)}</div>
+      <div class="bar bad"><i style="width:${Math.round((x.n / max) * 100)}%"></i></div>
+      <div class="sub" style="width:52px;text-align:right">${x.n} 人</div>
+    </div>`).join('');
+}
+
+function renderUpdates(u) {
+  $('#updates').innerHTML = (u.items || []).map((it) => `
+    <div class="item">
+      <div class="ver"><strong>v${esc(it.version)}</strong><span class="sub">${esc(it.date)}</span><span class="tag g">${esc(it.tag || '功能')}</span></div>
+      <div>${esc(it.title)}</div>
+      <ul>${(it.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+    </div>`).join('') || '<div class="empty">还没有更新记录。</div>';
+}
+
+function renderShare(s) {
+  const sw = $('#shareSwitch');
+  sw.classList.toggle('on', !!s.share.consent);
+  $('#endpoint').value = s.share.endpoint || '';
+  $('#shareNote').textContent = s.share.consent ? `已开启 · 待上传 ${s.share.pending} 条` : '未开启 · 数据只在本机';
+}
+
+function renderQuiz(data) {
+  const box = $('#quizBox');
+  if (!data.questions || !data.questions.length) {
+    box.innerHTML = '<div class="card empty">这个考点暂时没有抽到题，换个考点再试。</div>';
+    return;
+  }
+  box.innerHTML = data.questions.map((q, i) => `
+    <div class="q" data-id="${esc(q.id)}">
+      <div class="meta">
+        <span class="tag b">${esc(q.subject || '题库')}</span>
+        <span class="tag g">${esc(q.point || '综合')}</span>
+        <span class="tag">${esc(q.years || '')}${q.set ? ' · ' + esc(q.set) + '卷' : ''}</span>
+        <span class="sub">${esc(q.id)}</span>
+      </div>
+      <div class="stem">${esc(q.stem)}</div>
+      <div class="ans"></div>
+      <div class="btns">
+        <button data-act="reveal">看答案</button>
+        <button class="primary" data-act="right">这题我会</button>
+        <button data-act="wrong">还是不会</button>
+      </div>
+    </div>`).join('');
+  box.querySelectorAll('.q').forEach((el) => {
+    const id = el.dataset.id;
+    el.querySelectorAll('button').forEach((b) => b.addEventListener('click', async () => {
+      const act = b.dataset.act;
+      if (act === 'reveal') {
+        const a = await api('answer?id=' + encodeURIComponent(id));
+        const ans = el.querySelector('.ans');
+        ans.style.display = 'block';
+        ans.textContent = a.answer || '（没有收录答案）';
+        return;
+      }
+      const q = data.questions.find((x) => x.id === id) || {};
+      await api('practice', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id, kp: q.point || kpPick, subject: q.subject || '', correct: act === 'right' }),
+      });
+      toast(act === 'right' ? '已记录：掌握度 +' : '已记录：进错题本，下次重点练');
+      el.style.opacity = '.55';
+      el.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+      load(true);
+    }));
+  });
+  $('#trainNote').textContent = `考点：${data.kp} · 共 ${data.questions.length} 题 · 做完点「我会 / 不会」，掌握度会自动更新`;
+}
+
+async function load(keepQuiz) {
+  const s = await api('summary');
+  cache = s;
+  const bound = !!(s.binding && s.binding.uid);
+  $('#who').innerHTML = `用户名 <strong>${esc(s.user.label)}</strong> ${bound ? `<span class="tag g">已绑定 ${esc(s.binding.masked || '')}</span>` : '<span class="tag a">未绑定 API key</span>'} · v${esc(s.version)}`;
+  $('#ava').textContent = (s.user.label || 'U').slice(0, 2).toUpperCase();
+  $('#bind').style.display = bound ? 'none' : 'block';
+  const badge = $('#syncBadge');
+  if (s.sync) {
+    badge.hidden = false;
+    badge.className = 'badge ' + (bound ? 'ok' : 'warn');
+    badge.textContent = bound ? '云端已连接' : '绑定后可跨电脑';
+  } else {
+    badge.hidden = false;
+    badge.className = 'badge';
+    badge.textContent = '本机模式';
+  }
+  if (!bound) $('#bindMsg').textContent = s.sync ? '同步已开启：绑定后会自动拉回你在其他电脑上的记录。' : '提示：发布者未开启同步时，换电脑看不到旧记录。';
+  renderStats(s);
+  renderWeak(s);
+  renderPeer(s);
+  renderSpark(s);
+  renderRecent(s);
+  renderChips(s);
+  renderShare(s);
+  if (!keepQuiz) $('#quizBox').innerHTML = '';
+  const [m, u] = await Promise.all([api('mistakes'), api('updates')]);
+  renderMistakes(m);
+  renderUpdates(u);
+}
+
+$('#bindNow').addEventListener('click', async () => {
+  const key = $('#apiKey').value.trim();
+  if (!key) { $('#bindMsg').textContent = '请先粘贴 API key。'; return; }
+  $('#bindMsg').textContent = '绑定时会顺带拉取你在其他电脑上的记录…';
+  const r = await api('bind', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ api_key: key }),
+  });
+  if (r.ok) {
+    $('#apiKey').value = '';
+    $('#bindMsg').textContent = `已绑定 ${r.label}（${r.masked}），同步：${r.sync === 'pull' ? '已从云端恢复历史' : r.sync === 'push' ? '本机记录已上传' : r.sync === 'off' ? '本机模式（未配置同步）' : '已同步'}`;
+    load(true);
+  } else {
+    $('#bindMsg').textContent = r.error || '绑定失败';
+  }
+});
+$('#refresh').addEventListener('click', () => load(true));
+$('#copyDir').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(cache?.dir || '');
+    toast('档案路径已复制');
+  } catch { toast(cache?.dir || ''); }
+});
+$('#gen').addEventListener('click', async () => {
+  const data = await api('quiz?kp=' + encodeURIComponent(kpPick) + '&n=3');
+  renderQuiz(data);
+});
+$('#saveShare').addEventListener('click', async () => {
+  const consent = $('#shareSwitch').classList.contains('on');
+  const endpoint = $('#endpoint').value.trim();
+  const r = await api('share', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ consent, endpoint }),
+  });
+  if (r.ok) { toast('已保存'); load(true); } else { toast(r.error || '保存失败'); }
+});
+$('#shareSwitch').addEventListener('click', () => $('#shareSwitch').classList.toggle('on'));
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b));
+  ['overview', 'train', 'mistakes', 'updates'].forEach((k) => { $('#view-' + k).hidden = k !== b.dataset.tab; });
+}));
+
+load(false);
+</script>
+</body>
+</html>

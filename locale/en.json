@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "BUPT Math Tutor",
+    "description": "A Beijing University of Posts and Telecommunications math tutor preset: teaches only what the student has already learned, draws on 5,000+ real exam problems, and records weak points and mastery in a local memory store.",
+    "detail": "docs/DETAIL.md"
+  }
+}

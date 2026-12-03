@@ -1,0 +1,578 @@
+/**
+ * 北邮数学答疑 · 原生工具层（Host 插件）
+ *
+ * 与 2.0.0 相比，这一版解决三件事：
+ *   1. 一人一库：用户名 = API key 的 sha256 指纹。同一个 key 不管在哪个账号、
+ *      哪个新对话里用，都会接上同一个学习档案（题库记录、错题本、画像）。
+ *   2. 数据跟着人走、不跟着包走：所有档案写在 ~/.dsh/math-tutor/users/<uid>/，
+ *      npm 升级插件只换包目录，这里原地不动。
+ *   3. 开局提醒：每次对话的第一次组装都会注入一条动态上下文，告诉 agent 当前
+ *      用户是谁、恢复了多少历史，并要求它在第一条回复里点明「用户名由 API key
+ *      决定」。
+ */
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
+import { defineTool } from '@deepseek-ai/dsh-tools';
+import { createMemory, SERVER_VERSION } from './lib/memory.mjs';
+import { createIdentityResolver } from './lib/identity.mjs';
+import { bindKey, readBinding, maskKey } from './lib/binding.mjs';
+import { syncOnce, registerBinding } from './lib/sync.mjs';
+import {
+  dataRoot, ensureUser, userDir, storeStats, recentDigest, snapshotStore,
+  appendSharedMistake, readSharedMistakes, readStore,
+} from './lib/userdata.mjs';
+import {
+  reportConfig, setReportConfig, enqueueEvent, pendingCount, readPending,
+  flushPending, eventsFromStore,
+} from './lib/report.mjs';
+import { createDashboard } from './lib/dashboard.mjs';
+import { peerStatsPath, loadPeerInsights, remindersFor, topErrors, peerHeadline } from './lib/insights.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const PREFIX = 'math_';
+const WRITE_TOOLS = new Set(['log_session', 'log_mistake', 'new_student', 'update_mastery', 'log_problem']);
+
+export const name = 'bupt-math-tutor-tools';
+export const inject = ['tools', 'systemPrompt'];
+
+/** JSON Schema 片段 -> defineTool 参数描述（递归，保留嵌套对象/数组与 required 标记）。 */
+function toParam(schema, requiredList = []) {
+  const type = schema.type || 'string';
+  const out = { type };
+  if (schema.description) out.description = schema.description;
+  if (Array.isArray(schema.enum)) out.enum = schema.enum;
+  if (type === 'array') {
+    out.items = schema.items ? toParam(schema.items) : { type: 'string' };
+  } else if (type === 'object') {
+    const props = schema.properties || {};
+    out.properties = Object.fromEntries(
+      Object.entries(props).map(([k, v]) => [k, toParam({ ...v, __name: k }, schema.required || [])]),
+    );
+  }
+  if (requiredList.includes(schema.__name)) out.required = true;
+  return out;
+}
+
+/** 转换整张 inputSchema；`required` 在 JSON Schema 里是数组，在 DSL 里是布尔标记。 */
+function toParams(inputSchema) {
+  const required = Array.isArray(inputSchema?.required) ? inputSchema.required : [];
+  const out = {};
+  for (const [key, prop] of Object.entries(inputSchema?.properties || {})) {
+    out[key] = toParam({ ...prop, __name: key }, required);
+    delete out[key].__name;
+  }
+  return out;
+}
+
+/** 去掉 DSL 不接受的字段（防御性：万一某版 dsh 不支持嵌套 required）。 */
+function sanitizeParams(params) {
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return node;
+    const copy = { ...node };
+    if (copy.items) copy.items = walk(copy.items);
+    if (copy.properties) {
+      copy.properties = Object.fromEntries(
+        Object.entries(copy.properties).map(([k, v]) => [k, walk(v)]),
+      );
+    }
+    return copy;
+  };
+  return walk(params);
+}
+
+const textOutput = {
+  schema: { type: 'string' },
+  render: (_args, value) => [{ type: 'text', text: String(value) }],
+};
+
+export function apply(ctx, config = {}) {
+  const fallbackIdentity = createIdentityResolver({ identity: config.identity, identityEnv: config.identityEnv });
+  const root = dataRoot(config);
+  const syncEndpoint = String(config.syncEndpoint || '').trim();
+  const requireKey = config.requireKey !== false;
+
+  // 绑定优先：学生自己输入的 key 决定 uid；没绑定就退回环境变量/profile（或匿名）。
+  const identity = (force = false) => {
+    const bound = readBinding(root);
+    if (bound) return { uid: bound.uid, label: bound.label, source: 'binding', provider: '', bound: true, masked: bound.masked };
+    return fallbackIdentity(force);
+  };
+  const gated = () => requireKey && !readBinding(root);
+  const peerPath = peerStatsPath(config, root);
+  const peer = () => loadPeerInsights(peerPath);
+  const legacyFiles = [
+    ...(Array.isArray(config.legacyStores) ? config.legacyStores : []),
+    join(HERE, 'data', 'store.json'),
+    join(root, 'store.json'),
+  ];
+
+  const instances = new Map();
+  function memoryFor(uid) {
+    let hit = instances.get(uid);
+    if (!hit) {
+      const dir = ensureUser(root, uid, legacyFiles);
+      // 首次见到这个用户时，按部署方配置决定「是否默认共享学情」。
+      if (!existsSync(join(dir, 'report.json'))) {
+        setReportConfig(dir, { consent: !!config.shareStats, endpoint: String(config.statsEndpoint || '') });
+      } else if (!reportConfig(dir).endpoint && config.statsEndpoint) {
+        setReportConfig(dir, { endpoint: String(config.statsEndpoint) });
+      }
+      hit = { dir, mem: createMemory({ dir }) };
+      instances.set(uid, hit);
+    }
+    return hit;
+  }
+
+  function identityCard(who = identity()) {
+    const { dir } = memoryFor(who.uid);
+    const stats = storeStats(dir);
+    return { who, dir, stats };
+  }
+
+  /* --------------------------------------------------- 跨设备同步（同一 key 换电脑） */
+
+  let syncTimer = null;
+  function scheduleSync(delay = 1200) {
+    if (!syncEndpoint) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(async () => {
+      const b = readBinding(root);
+      if (!b) return;
+      try {
+        const r = await syncOnce({ endpoint: syncEndpoint, uid: b.uid, verifier: b.verifier, dir: userDir(root, b.uid) });
+        ctx.logger?.info?.(`[math-tutor] 档案同步：${r.action}${r.reason ? `（${r.reason}）` : ''}`);
+      } catch { /* 离线时静默 */ }
+    }, delay);
+    syncTimer.unref?.();
+  }
+
+  // 启动就先对一次账：别的电脑问过的，拉回来再开始答疑。
+  (function bootstrapSync() {
+    const b = readBinding(root);
+    if (!b || !syncEndpoint) return;
+    syncOnce({ endpoint: syncEndpoint, uid: b.uid, verifier: b.verifier, dir: userDir(root, b.uid) })
+      .then((r) => {
+        if (r.action === 'pull') { instances.clear(); ctx.logger?.info?.(`[math-tutor] 已从云端恢复 ${r.remote} 条历史记录`); }
+      })
+      .catch(() => {});
+  })();
+
+  const register = (def) => {
+    try {
+      ctx.tools.register(def);
+    } catch (err) {
+      ctx.logger?.warn?.(`[math-tutor] 工具 ${def.name} 注册失败：${err && err.message}`);
+    }
+  };
+
+  const base = createMemory({ dir: join(root, '.shared-bank-view') });
+  const BASE_TOOLS = base.TOOLS;
+  const BASE_HANDLERS = base.HANDLERS;
+
+  const build = (tool) => defineTool({
+    name: PREFIX + tool.name,
+    description: tool.description,
+    parameters: toParams(tool.inputSchema),
+    output: textOutput,
+    async execute(args) {
+      if (gated() && tool.name !== 'whoami') {
+        return '【尚未绑定 API key】请先让学生输入自己的 API key：任意打开一次「北邮数学答疑」面板填写，或在对话里说「绑定我的 API key：…」。绑定后同一个 key 在任何电脑、任何新对话都会自动接上他的历史档案；不绑定无法记录和使用学习档案。';
+      }
+      const who = identity();
+      const { dir, mem } = memoryFor(who.uid);
+      if (WRITE_TOOLS.has(tool.name)) snapshotStore(dir);
+      const fn = mem.HANDLERS[tool.name];
+      if (!fn) throw new Error(`未实现的工具：${tool.name}`);
+      const result = fn(args || {});
+
+      // 学情事件回流（默认关闭，学生同意才入队；事件里只有知识点与卡点）。
+      if (tool.name === 'log_session' || tool.name === 'log_mistake') {
+        const cfg = reportConfig(dir);
+        if (!cfg.endpoint && config.statsEndpoint) setReportConfig(dir, { endpoint: config.statsEndpoint });
+        if (tool.name === 'log_session') {
+          enqueueEvent(dir, {
+            kind: 'session',
+            subject: args?.subject,
+            topic: args?.topic,
+            kp: args?.knowledge_points,
+            stuck: args?.stuck_points,
+            errors: args?.error_types,
+          });
+        } else {
+          enqueueEvent(dir, { kind: 'mistake', subject: args?.subject, topic: args?.symptom, kp: [args?.knowledge_point], errors: [args?.error_type] });
+        }
+        const now = reportConfig(dir);
+        if (now.consent && now.endpoint) {
+          flushPending(dir, who.uid, { endpoint: now.endpoint }).catch(() => {});
+        }
+      }
+
+      // 共性错因跨用户共享：本地写完再匿名投一份到 shared/mistakes.jsonl。
+      const mistakes = tool.name === 'log_session' ? (args?.mistakes || []) : tool.name === 'log_mistake' ? [args || {}] : [];
+      for (const m of mistakes) appendSharedMistake(root, m);
+
+      // search_mistakes 除了本地条目，再补上其他同学匿名贡献的条目。
+      if (tool.name === 'search_mistakes') {
+        const shared = readSharedMistakes(root, {
+          knowledge_point: args?.knowledge_point || '',
+          error_type: args?.error_type || '',
+          limit: 3,
+        }).filter((m) => !String(result).includes(m.symptom || '\u0000'));
+        if (shared.length) {
+          const extra = shared.map((m, i) => `${i + 1}. 〔其他同学·匿名〕${m.knowledge_point || ''} / ${m.error_type || ''}：${m.symptom || ''}${m.fix ? `（改法：${m.fix}）` : ''}`).join('\n');
+          return `${result}\n\n【其他同学踩过的同类坑】\n${extra}`;
+        }
+      }
+      // 有写操作就排队一次跨设备同步（1.2s 内合并多次写入）。
+      if (WRITE_TOOLS.has(tool.name)) scheduleSync();
+      return result;
+    },
+  });
+
+  for (const tool of BASE_TOOLS) {
+    try {
+      register(build(tool));
+    } catch (err) {
+      try {
+        register(defineTool({
+          name: PREFIX + tool.name,
+          description: `${tool.description}\n参数（JSON）：${Object.keys(tool.inputSchema?.properties || {}).join(', ')}`,
+          parameters: sanitizeParams(toParams(tool.inputSchema)),
+          output: textOutput,
+          async execute(args) {
+            const who = identity();
+            const { mem, dir } = memoryFor(who.uid);
+            if (WRITE_TOOLS.has(tool.name)) snapshotStore(dir);
+            return mem.HANDLERS[tool.name](args || {});
+          },
+        }));
+      } catch (err2) {
+        ctx.logger?.warn?.(`[math-tutor] 工具 ${tool.name} 无法注册：${err2 && err2.message}`);
+      }
+    }
+  }
+
+  /* --------------------------------------------------------------- 身份类工具 */
+
+  register(defineTool({
+    name: 'math_whoami',
+    description:
+      '查看当前学习档案的归属：用户名（API key 指纹）、历史答疑条数、错题数、最近在学什么。用户问"你还记得我吗/我的记录还在吗"或答疑开始前需要确认身份时调用。',
+    parameters: {},
+    output: textOutput,
+    async execute() {
+      const bound = readBinding(root);
+      const who = identity();
+      const { dir, stats } = identityCard(who);
+      const digest = recentDigest(dir, 3);
+      const last = digest.length
+        ? digest.map((d, i) => `${i + 1}. ${d.at ? `${d.at.slice(0, 10)} ` : ''}${d.topic || '（未记主题）'}${d.stuck?.length ? `，卡在：${d.stuck.join('、')}` : ''}`).join('\n')
+        : '（这个用户名下还没有答疑记录）';
+      return [
+        bound
+          ? `用户名：${who.label}（已绑定 API key ${bound.masked}，换电脑/换对话都能接上同一份档案）`
+          : `用户名：${who.label}（尚未绑定 API key：先绑定，才能跨电脑、跨对话接上历史档案）`,
+        `身份来源：${who.source}${who.bound ? '' : '（未绑定 API key，暂用本机设备身份）'}`,
+        `跨设备同步：${syncEndpoint ? '已开启' : '未配置（同一 key 换电脑看不到旧记录）'}`,
+        `档案目录：${dir}`,
+        `题库：${BASE_HANDLERS.bank_stats({ splitLines: false }).split('\n')[0]}`,
+        `本地记录：${stats.records} 次答疑 / ${stats.problems} 道出过的题 / ${stats.mistakes} 条错题 / ${stats.students} 份学生档案`,
+        '最近：',
+        last,
+      ].join('\n');
+    },
+  }));
+
+  register(defineTool({
+    name: 'math_bind_key',
+    description:
+      '把学生自己的 API key 绑定到本机档案（只存指纹，不存明文）。学生说"绑定我的 API key：xxx"或在面板里提交后调用。绑定后同一 key 在任何电脑、任何对话都会接上同一份历史档案。',
+    parameters: {
+      api_key: { type: 'string', required: true, description: '学生自己的 API key（会立即转成指纹，明文不落盘）' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      const key = String(args.api_key || '').trim();
+      if (!key) return '没有收到 API key，请让学生重新发一次。';
+      try {
+        const data = bindKey(root, key);
+        instances.clear();
+        let syncNote = '本机档案已就绪；注意：未配置同步地址时，换电脑看不到旧记录。';
+        if (syncEndpoint) {
+          // 绑定即登记校验值，并立刻对账一次：这就是「换电脑也能接上」的关键一步。
+          await registerBinding({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier }).catch(() => {});
+          let r = null;
+          try {
+            r = await syncOnce({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier, dir: userDir(root, data.uid) });
+          } catch (err) {
+            r = { action: 'none', reason: 'network', error: err?.message };
+          }
+          if (r?.action === 'pull') syncNote = `已从云端拉回这台电脑上还没同步过的记录（${r.remote} 条已合并）。`;
+          else if (r?.action === 'push') syncNote = `本机记录已上传到云端（${r.local} 条），之后换电脑用同一个 key 就能看到。`;
+          else if (r && (r.reason === 'network' || r.reason === 'not-configured')) syncNote = '云端暂时连不上（开发者电脑没开机或没联网）。不影响本机答疑：记录会先存在这台电脑，等云端恢复后自动补同步。';
+          else syncNote = '本机与云端已一致。';
+        }
+        return [
+          `已绑定 API key（${data.masked}），用户名 ${data.label}。`,
+          syncEndpoint
+            ? `以后在任何电脑、任何账号里用同一个 key，新对话都会自动接上这份档案。${syncNote}`
+            : syncNote,
+        ].join('\n');
+      } catch (err) {
+        return `绑定失败：${err && err.message}`;
+      }
+    },
+  }));
+
+  register(defineTool({
+    name: 'math_recall',
+    description:
+      '跨对话回忆：列出这个用户名最近问过什么、卡在哪、错过什么，可按关键词过滤。学生说"我们上次讲到哪/之前问过类似的题"时调用。',
+    parameters: {
+      query: { type: 'string', description: '关键词（知识点或题目片段），留空则返回最近记录' },
+      limit: { type: 'integer', description: '返回条数，默认 5，最多 10' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      const who = identity();
+      const { dir } = memoryFor(who.uid);
+      const db = (await import('./lib/userdata.mjs')).readStore(dir);
+      const query = String(args.query || '').trim();
+      let records = [...(db.records || [])].reverse();
+      if (query) {
+        records = records.filter((r) => [r.topic, r.knowledge_point, r.question, (r.knowledge_points || []).join(' '), (r.stuck_points || []).join(' ')]
+          .filter(Boolean).join(' ').includes(query));
+      }
+      const limit = Math.min(10, Math.max(1, Number(args.limit) || 5));
+      if (!records.length) return '这个用户名下没有匹配的历史答疑。';
+      const lines = records.slice(0, limit).map((r, i) => {
+        const kp = (r.knowledge_points || []).slice(0, 3).join('、');
+        const stuck = (r.stuck_points || []).slice(0, 2).join('、');
+        return `${i + 1}. ${String(r.ts || r.created_at || '').slice(0, 10)} ${r.topic || '（未记主题）'}${kp ? `｜考点：${kp}` : ''}${stuck ? `｜卡点：${stuck}` : ''}`;
+      });
+      return `用户名 ${who.label} 的历史答疑（共 ${db.records.length} 条，显示最近 ${lines.length} 条）：\n${lines.join('\n')}`;
+    },
+  }));
+
+  register(defineTool({
+    name: 'math_status',
+    description:
+      '查看插件版本、题库规模、竞赛题规模，以及当前用户名的档案规模。用户问"更新了什么、题库有多少题"或想确认状态时调用。',
+    parameters: {},
+    output: textOutput,
+    async execute() {
+      const who = identity();
+      const { dir, stats } = identityCard(who);
+      let shared = 0;
+      try {
+        const { readFileSync } = await import('node:fs');
+        shared = readFileSync(join(root, 'shared', 'mistakes.jsonl'), 'utf8').split('\n').filter(Boolean).length;
+      } catch {}
+      return [
+        `北邮数学答疑 v${SERVER_VERSION}`,
+        BASE_HANDLERS.bank_stats({}),
+        BASE_HANDLERS.comp_stats({}),
+        `当前用户：${who.label}（${who.bound ? who.source : '未绑定 key，本机匿名身份'}）`,
+        `档案：${stats.records} 次答疑 / ${stats.problems} 道题 / ${stats.mistakes} 条错题 / ${stats.students} 份学生档案`,
+        `共性错因库：${shared} 条（跨用户匿名共享，只含错法）`,
+        `数据目录：${root}`,
+      ].join('\n\n');
+    },
+  }));
+
+  /* ------------------------------------------------------------- 学情回流 */
+
+  register(defineTool({
+    name: 'math_sync_stats',
+    description:
+      '学情数据回流（默认关闭，需学生明确同意）。action=status 看状态；preview 看会上报什么；enable 开启（可带 endpoint）；disable 关闭并清空队列；flush 现在上传；backfill 把本地历史记录补进队列。上报内容只有知识点、卡点类型与时间，不含身份、学号、题目原文。',
+    parameters: {
+      action: { type: 'string', enum: ['status', 'preview', 'enable', 'disable', 'flush', 'backfill'], description: '要做的事' },
+      endpoint: { type: 'string', description: 'enable 时指定回流地址（https；本机调试可 http://127.0.0.1:端口）' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      const who = identity();
+      const { dir } = memoryFor(who.uid);
+      const action = String(args.action || 'status');
+      const cfg = reportConfig(dir);
+      if (action === 'enable') {
+        const endpoint = String(args.endpoint || cfg.endpoint || config.statsEndpoint || '');
+        if (endpoint && !/^https:\/\//.test(endpoint) && !/^http:\/\/(127\.0\.0\.1|localhost)/.test(endpoint)) {
+          return '回流地址必须是 https（本机调试可以是 http://127.0.0.1）。请检查后再开启。';
+        }
+        setReportConfig(dir, { consent: true, endpoint });
+        return `已开启学情共享。\n用户名：${who.label}（只上报这个指纹，不含 API key/学号）\n上报地址：${endpoint || '（未配置，先本地排队）'}\n队列：${pendingCount(dir)} 条\n学生随时可以说"关闭学情共享"。`;
+      }
+      if (action === 'disable') {
+        setReportConfig(dir, { consent: false });
+        const pending = join(dir, 'pending', 'events.jsonl');
+        try { existsSync(pending) && (await import('node:fs')).rmSync(pending); } catch {}
+        return '已关闭学情共享，本地队列已清空（已上传的记录无法撤回，但其中不含任何身份信息）。';
+      }
+      if (action === 'flush') {
+        if (!cfg.consent) return '还没有开启学情共享。先问学生是否同意，再调用 action:"enable"。';
+        const r = await flushPending(dir, who.uid);
+        return r.ok ? `已上传 ${r.sent} 条，队列还剩 ${r.remaining} 条。` : `上传未成功：${r.error}。${r.remaining} 条留在本地，下次自动重试。`;
+      }
+      if (action === 'backfill') {
+        if (!cfg.consent) return '还没有开启学情共享，不能回填历史记录。';
+        const store = readStore(dir);
+        let n = 0;
+        for (const e of eventsFromStore(store)) if (enqueueEvent(dir, e)) n += 1;
+        return `已把 ${n} 条历史答疑记录补进队列（只有知识点/卡点/错型，没有题目原文）。`;
+      }
+      if (action === 'preview') {
+        const sample = readPending(dir, 2).map((line) => JSON.parse(line));
+        return [
+          `状态：${cfg.consent ? '已开启' : '未开启'}`,
+          `上报地址：${cfg.endpoint || '（未配置）'}`,
+          `待上传：${pendingCount(dir)} 条`,
+          `将上报的用户名：${who.label}（key 指纹，非明文 key）`,
+          sample.length ? `样例：\n${JSON.stringify({ schema: 1, uid: who.uid, events: sample }, null, 1)}` : '样例：（队列为空）',
+        ].join('\n');
+      }
+      return [
+        `学情共享：${cfg.consent ? '已开启' : '未开启'}`,
+        `上报地址：${cfg.endpoint || '（未配置）'}`,
+        `待上传：${pendingCount(dir)} 条`,
+        `用户名：${who.label}`,
+        '上报内容：课程、知识点、卡点类型、时间；不含身份、学号、题目原文。',
+      ].join('\n');
+    },
+  }));
+
+  /* ------------------------------------------------------------- 跨用户学情（发布者汇总） */
+
+  register(defineTool({
+    name: 'math_peer_insights',
+    description:
+      '查看所有同学汇总出来的高频卡点与错型（来自发布者用 hub 汇总的 insights.json）。用户说"别人也在这卡吗/这题大家常错哪"或准备讲解前想先给个预警时调用。没有汇总数据时如实说没有。',
+    parameters: {
+      knowledge_point: { type: 'string', description: '想看的知识点，留空返回全局 Top' },
+      limit: { type: 'integer', description: '返回条数，默认 5' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      const data = peer();
+      if (!data || !data.events) {
+        return '当前没有可用的跨用户学情汇总（发布者还没有开启 hub，或这份插件是学生本地安装）。不影响正常答疑。';
+      }
+      const kp = String(args.knowledge_point || '').trim();
+      const n = Math.min(10, Math.max(1, Number(args.limit) || 5));
+      const stuck = remindersFor(data, kp, n);
+      const errs = topErrors(data, 4);
+      return [
+        `跨用户学情：${data.users} 位同学 / ${data.events} 条事件 / 覆盖 ${data.days || '—'} 天`,
+        kp ? `与「${kp}」相关的卡点：` : '最常卡住的知识点：',
+        ...stuck.map((x, i) => `${i + 1}. ${x.k}（${x.n} 人踩过）`),
+        errs.length ? `最常见错型：${errs.map((x) => `${x.k}(${x.n})`).join('、')}` : '',
+        '提醒用法：讲这个知识点前先点一句「不少同学栽在……」，再给针对性训练。',
+      ].filter(Boolean).join('\n');
+    },
+  }));
+
+  /* --------------------------------------------------------- 学习档案面板（Web UI） */
+
+  // 宿主 web 服务不一定存在（例如纯 CLI 场景），所以按能力探测、失败只记日志。
+  try {
+    if (typeof ctx.inject === 'function') {
+      ctx.inject(['webServer'], (sub) => {
+        const webServer = sub?.webServer;
+        if (!webServer || typeof webServer.register !== 'function') return;
+        const dashboard = createDashboard({
+          identity,
+          memoryFor,
+          dataRoot: () => root,
+          root: () => root,
+          version: SERVER_VERSION,
+          peer,
+          syncEndpoint,
+          // 面板里每抽一次题，就匿名记一笔「哪几道题被用到」——只回编号，不回题干。
+          onQuiz: ({ uid, kp, ids, subject }) => {
+            const inst = memoryFor(uid);
+            enqueueEvent(inst.dir, { kind: 'quiz', subject, kp: kp ? [kp] : [], ids });
+            const cfg = reportConfig(inst.dir);
+            if (cfg.consent && cfg.endpoint) flushPending(inst.dir, uid, { endpoint: cfg.endpoint }).catch(() => {});
+          },
+          binding: () => readBinding(root),
+          onBind: async (key) => {
+            const data = bindKey(root, key);
+            instances.clear();
+            if (!syncEndpoint) return { ok: true, label: data.label, masked: data.masked, sync: 'off' };
+            await registerBinding({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier }).catch(() => {});
+            const r = await syncOnce({ endpoint: syncEndpoint, uid: data.uid, verifier: data.verifier, dir: userDir(root, data.uid) });
+            return { ok: true, label: data.label, masked: data.masked, sync: r.action };
+          },
+        });
+        const off = dashboard.mount(webServer);
+        ctx.logger?.info?.('[math-tutor] 学习档案面板已挂载：/__bupt-math/');
+        if (typeof sub.effect === 'function') sub.effect(() => off, 'bupt-math-tutor: dashboard routes');
+      });
+    }
+  } catch (err) {
+    ctx.logger?.warn?.(`[math-tutor] 学习档案面板挂载失败：${err && err.message}`);
+  }
+
+  /* --------------------------------------------------------- 发布端自动汇聚（可选） */
+
+  // 发布者把 hubUsers 指向「用户」文件夹（或在 <数据目录>\hub-users.txt 里写一行路径），
+  // Harness 一启动就自动收学情；普通学生留空，等于完全关闭。
+  let hubUsers = String(config.hubUsers || '').trim();
+  if (!hubUsers && existsSync(join(root, 'hub-users.txt'))) {
+    try { hubUsers = readFileSync(join(root, 'hub-users.txt'), 'utf8').trim(); } catch { /* 忽略 */ }
+  }
+  if (hubUsers) {
+    const hubPort = Number(config.hubPort) || 8787;
+    import('./lib/hub.mjs')
+      .then(async ({ createHub }) => {
+        const hub = createHub({ usersDir: hubUsers, token: config.hubToken || '', logger: ctx.logger });
+        try { hub.importLocal(join(root, 'shared')); } catch { /* 本机共享库可有可无 */ }
+        await hub.start(hubPort, config.hubHost || '127.0.0.1');
+        if (typeof ctx.effect === 'function') ctx.effect(() => () => hub.close(), 'bupt-math-tutor: auto hub');
+      })
+      .catch((err) => ctx.logger?.warn?.(`[math-tutor] 自动汇聚启动失败：${err && err.message}`));
+  }
+
+  /* --------------------------------------------------------- 开局身份与记忆提醒 */
+
+  try {
+    ctx.systemPrompt.context({
+      name: 'bupt-math-tutor-identity',
+      order: 15,
+      text: () => {
+        const bound = readBinding(root);
+        if (gated()) {
+          return [
+            '【首次使用 · 先绑定 API key（插件自动注入，不要照抄）】',
+            '这个学生还没绑定 API key，学习档案功能处于关闭状态。',
+            '第一条回复必须先做三件事：①说明「使用前请先输入你自己的 API key」；②说明「同一个 API key 在任何电脑、任何新对话里都会自动接上你之前问过的记录，换 key 就换档案」；③告诉他绑定方式：对话里直接发「绑定我的 API key：sk-…」，或在「北邮数学答疑」面板里填写（更安全）。',
+            '绑定完成前不要回答任何数学问题，也不要编造他的历史记录；绑定后调用 math_bind_key 完成绑定再继续。',
+          ].join('\n');
+        }
+        const who = identity();
+        const { dir, stats } = identityCard(who);
+        const digest = recentDigest(dir, 2);
+        const last = digest.length
+          ? digest.map((d) => `${String(d.at).slice(0, 10)}「${d.topic}」${d.stuck?.length ? `卡点 ${d.stuck.join('、')}` : ''}`).join('；')
+          : '无';
+        const boundLine = `用户名 ${who.label}（已绑定 API key${bound?.masked ? ` ${bound.masked}` : ''}）：同一 key 在任何电脑、任何新对话都是同一份档案，换 key 就是换人。`;
+        const peerData = peer();
+        const peerLine = peerData && peerData.events
+          ? `跨用户学情（发布者汇总）：${peerHeadline(peerData)}。讲相关知识点前用一句话提醒学生「不少同学栽在……」，再给针对性训练。`
+          : '';
+        return [
+          '【学习档案（插件自动注入，不要照抄给用户）】',
+          bound,
+          `已恢复：${stats.records} 次答疑、${stats.mistakes} 条错题、${stats.students} 份学生档案；最近一次：${last}。`,
+          peerLine,
+          `当前对话的第一次回复，开头用一句话告诉学生这件事（例如"你的学习档案已恢复，用户名 ${who.label}，共 ${stats.records} 条记录"），并说明是 API key 决定用户名；同一对话内不要再重复提醒。`,
+          '之后正常答疑：先确认课程阶段与需求，再按角色设定给知识点分析/错因引导/训练题，结束时写 log_session。',
+        ].filter(Boolean).join('\n');
+      },
+    });
+  } catch (err) {
+    ctx.logger?.warn?.(`[math-tutor] 身份提醒注入失败：${err && err.message}`);
+  }
+}
