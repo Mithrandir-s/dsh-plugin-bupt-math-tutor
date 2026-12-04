@@ -216,15 +216,15 @@ window.__ModuleLoader__.load({
       function load() {
         getJson("api/summary")
           .then(function (d) { set({ loading: false, bound: (d && d.binding) || null, name: "", pass: "", consent: "declined", busy: false, msg: "", bad: false }); })
-          .catch(function () { set({ loading: false, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: t.fail, bad: true }); });
+          .catch(function () { set({ loading: false, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: t("fail"), bad: true }); });
       }
       useEffect(load, []);
 
       function submit() {
         var name = s.name.trim();
         var pass = s.pass;
-        if (!name) return patch({ msg: t.needName, bad: true });
-        if (!pass) return patch({ msg: t.needPass, bad: true });
+        if (!name) return patch({ msg: t("needName"), bad: true });
+        if (!pass) return patch({ msg: t("needPass"), bad: true });
         if (s.busy) return;
         patch({ busy: true, msg: "", bad: false });
         postJson("api/bind", { username: name, password: pass })
@@ -234,7 +234,7 @@ window.__ModuleLoader__.load({
               .then(function () { return d; });
           })
           .then(function (d) {
-            set({ loading: false, bound: d.binding || (d.label ? { name: d.label } : {}), name: "", pass: "", consent: "declined", busy: false, msg: t.ok, bad: false });
+            set({ loading: false, bound: d.binding || (d.label ? { name: d.label } : {}), name: "", pass: "", consent: "declined", busy: false, msg: t("ok"), bad: false });
             if (typeof onChanged === "function") onChanged();
           })
           .catch(function (e) { patch({ busy: false, msg: String(e.message || e), bad: true }); });
@@ -253,34 +253,34 @@ window.__ModuleLoader__.load({
       var body;
       if (s.bound && s.bound.uid) {
         body = h("div", { style: { display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" } },
-          text({ fontSize: "13px", color: C.green }, t.bound + (s.bound.name || s.bound.label || "")),
-          h("div", { role: "button", style: ghostLink, onClick: function () { set({ loading: false, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: "", bad: false }); } }, t.rebind)
+          text({ fontSize: "13px", color: C.green }, t("bound") + (s.bound.name || s.bound.label || "")),
+          h("div", { role: "button", style: ghostLink, onClick: function () { set({ loading: false, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: "", bad: false }); } }, t("rebind"))
         );
       } else {
         body = h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
-          text(label, t.name),
-          text(hint, t.nameHint),
+          text(label, t("name")),
+          text(hint, t("nameHint")),
           h("input", {
             style: input, type: "text", maxLength: 24, value: s.name,
             onChange: function (e) { patch({ name: e.target.value }); },
           }),
-          text(label, t.pass),
-          text(hint, t.passHint),
+          text(label, t("pass")),
+          text(hint, t("passHint")),
           h("input", {
             style: input, type: "password", maxLength: 20, value: s.pass,
             onChange: function (e) { patch({ pass: e.target.value }); },
             onKeyDown: function (e) { if (e.key === "Enter") submit(); },
           }),
-          text(label, t.share),
-          text(hint, t.shareHint),
-          h("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap" } }, choice("granted", t.yes), choice("declined", t.no)),
-          h("div", { role: "button", style: Object.assign({}, primary, { opacity: s.busy ? 0.7 : 1 }), onClick: submit }, s.busy ? "…" : t.submit)
+          text(label, t("share")),
+          text(hint, t("shareHint")),
+          h("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap" } }, choice("granted", t("yes")), choice("declined", t("no"))),
+          h("div", { role: "button", style: Object.assign({}, primary, { opacity: s.busy ? 0.7 : 1 }), onClick: submit }, s.busy ? "…" : t("submit"))
         );
       }
 
       return h("div", { style: card },
-        text(title, t.bindTitle),
-        text({ fontSize: "12px", lineHeight: 1.65, color: C.dim }, t.bindIntro),
+        text(title, t("bindTitle")),
+        text({ fontSize: "12px", lineHeight: 1.65, color: C.dim }, t("bindIntro")),
         body,
         s.msg ? text({ fontSize: "12px", lineHeight: 1.6, color: s.bad ? C.amber : C.green }, s.msg) : null
       );
@@ -299,12 +299,12 @@ window.__ModuleLoader__.load({
       }
       useEffect(load, []);
 
-      if (s.loading && !s.data) return h("div", { style: card }, text(hint, t.loading));
+      if (s.loading && !s.data) return h("div", { style: card }, text(hint, t("loading")));
       if (!s.data) {
         return h("div", { style: card },
-          text(title, t.study),
-          text({ fontSize: "12.5px", lineHeight: 1.7, color: C.amber }, t.fail + (s.error ? "（" + s.error + "）" : "")),
-          h("div", { role: "button", style: ghostLink, onClick: load }, t.reload)
+          text(title, t("study")),
+          text({ fontSize: "12.5px", lineHeight: 1.7, color: C.amber }, t("fail") + (s.error ? "（" + s.error + "）" : "")),
+          h("div", { role: "button", style: ghostLink, onClick: load }, t("reload"))
         );
       }
 
@@ -346,31 +346,31 @@ window.__ModuleLoader__.load({
 
       return h("div", { style: card },
         h("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "10px" } },
-          text(title, t.study),
-          h("div", { role: "button", style: ghostLink, onClick: load }, t.reload)
+          text(title, t("study")),
+          h("div", { role: "button", style: ghostLink, onClick: load }, t("reload"))
         ),
         bound ? null : text({ fontSize: "12.5px", color: C.amber }, "先在上面的卡片里建立档案，这里才会有数据。"),
         h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
-          tile(stats.records || 0, t.sRecords),
-          tile(mastery.count || 0, t.sPoints),
-          tile((mastery.avg || 0) + "%", t.sMastery, C.green),
-          tile(stats.mistakes || 0, t.sMistakes, C.red)
+          tile(stats.records || 0, t("sRecords")),
+          tile(mastery.count || 0, t("sPoints")),
+          tile((mastery.avg || 0) + "%", t("sMastery"), C.green),
+          tile(stats.mistakes || 0, t("sMistakes"), C.red)
         ),
         weak.length ? h("div", null,
-          text({ fontSize: "12px", fontWeight: 700, color: C.text, marginTop: "2px" }, t.weak),
+          text({ fontSize: "12px", fontWeight: 700, color: C.text, marginTop: "2px" }, t("weak")),
           h("div", { style: { display: "flex", flexDirection: "column", gap: "0px" } }, weak)
         ) : null,
         h("div", null,
-          text({ fontSize: "12px", fontWeight: 700, color: C.text, marginTop: "2px" }, t.recent),
-          recent.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "4px" } }, recent) : text(hint, t.none)
+          text({ fontSize: "12px", fontWeight: 700, color: C.text, marginTop: "2px" }, t("recent")),
+          recent.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "4px" } }, recent) : text(hint, t("none"))
         ),
-        text({ fontSize: "11.5px", color: gh.configured ? C.green : C.soft }, gh.configured ? t.ghOn : t.ghOff),
-        text({ fontSize: "11.5px", color: consent.state === "granted" ? C.green : C.soft }, consent.state === "granted" ? t.shareOn : t.shareOff),
+        text({ fontSize: "11.5px", color: gh.configured ? C.green : C.soft }, gh.configured ? t("ghOn") : t("ghOff")),
+        text({ fontSize: "11.5px", color: consent.state === "granted" ? C.green : C.soft }, consent.state === "granted" ? t("shareOn") : t("shareOff")),
         h("div", {
           role: "button",
           style: ghostLink,
           onClick: function () { try { window.open(panelUrl, "_blank", "noopener"); } catch { /* 忽略 */ } },
-        }, t.openPanel)
+        }, t("openPanel"))
       );
     }
 
