@@ -276,8 +276,12 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
     <h2>第一步 · 设置用户名和密码</h2>
     <p class="fine" style="font-size:13px;line-height:1.7;margin:6px 0 12px">
       <b>用户名就是你的档案</b>：同一个用户名在任何电脑、任何新对话里都会接上你之前问过的题、错题和画像；
-      密码只用来登录、不存明文。换用户名就是换一份档案。
+      密码只用来登录、本机只保存校验值，不保存明文。换用户名就是换一份新档案，旧档案不会被删除。
     </p>
+    <ul class="fine" style="font-size:12.5px;line-height:1.8;margin:0 0 12px 18px;padding:0">
+      <li>昵称请用化名，<b>不要用真实姓名或学号</b>——它会显示在档案和共享数据里。</li>
+      <li>不登录我不会回答数学问题；登录后，点击「学情共享」才决定要不要把脱敏数据传出去，默认<b>不传</b>。</li>
+    </ul>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <input id="acctName" type="text" maxlength="24" placeholder="用户名（你的昵称，1–24 字）" style="flex:1;min-width:200px">
       <input id="acctPass" type="password" maxlength="20" placeholder="密码（8–20 位，字母+数字/标点）" style="flex:1;min-width:200px">
@@ -433,8 +437,14 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
       </div>
     </div>
     <div class="card" style="margin-top:14px">
-      <h2 style="margin-top:0">脱敏互助：你愿意帮到别的同学吗？</h2>
-      <div class="sub">只上传「课程 / 知识点 / 卡点 / 错型 / 题号 / 时间」，GitHub 上只有代号；<b>不同意就一条都不传</b>。这是红线，随时可以改。</div>
+      <h2 style="margin-top:0">脱敏互助：愿意帮到其他同学吗？</h2>
+      <div class="sub">这是可选项，默认<b>不传任何东西</b>。同意前请先看清四件事：</div>
+      <ul class="fine" style="font-size:12.5px;line-height:1.85;margin:8px 0 6px 18px;padding:0">
+        <li><b>传什么</b>：只有课程、知识点、卡点、错型、题号和时间的统计，加上一个代号（如 <code>U-3ACDE0</code>）。</li>
+        <li><b>会自动脱敏</b>：姓名、密码、学号、题目原文、对话原文在本地就被剔除，不会进入上传内容。</li>
+        <li><b>传到哪</b>：发布者的公开 GitHub 仓库，所以脱敏后的内容<b>任何人理论上都能看到</b>——这是公开换互助的代价。</li>
+        <li><b>能反悔</b>：随时点「不愿意」，会立刻清空待上传队列，之后一条都不传。</li>
+      </ul>
       <div class="sub" style="margin-top:6px">当前状态：<b id="consentState">…</b></div>
       <div class="sub" id="consentHistory" style="margin-top:4px"></div>
       <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
