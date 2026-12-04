@@ -756,7 +756,7 @@ export function apply(ctx, config = {}) {
         ].filter(Boolean);
         const digest = recentDigest(dir, 2);
         const last = digest.length
-          ? digest.map((d) => `${String(d.at).slice(0, 10)}「${d.topic}」${d.stuck?.length ? `卡点 ${d.stuck.join('、')}` : ''}`).join('；')
+          ? digest.map((d) => `${String(d.at).slice(0, 10)}「${d.topic || d.question || '未记主题'}」${d.stuck?.length ? `卡点 ${d.stuck.join('、')}` : ''}`).join('；')
           : '无';
         const boundLine = `用户名 ${who.label}：用户名相同就是同一个人，任何电脑、任何新对话都是同一份档案；密码用于在别处认回这份档案。`;
         const peerData = peer();
