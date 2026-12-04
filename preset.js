@@ -625,7 +625,7 @@ export function applyInner(ctx, config = {}) {
   register(defineTool({
     name: 'math_visualize',
     description:
-      '给学生画一张示意图：把字符示意图（坐标系、数轴、集合关系、流程图、表格、推导结构）渲染成 PNG，存进学生的学习档案，并返回一张等宽的字符版。这个界面不能在对话里直接嵌图，所以回答里要这样交代：先用一句话引出，再贴字符版，最后告诉学生「点任意对话顶部的『学习档案』→『最近生成的图』就能看到这张图」。讲新概念、讲几何直观、讲推导结构时用它。',
+      '【已下线 · 暂不上线】图形化图像解答暂未上线、短期内不会开放：不要调用本工具、不要向学生承诺直接出图；需要图时用等宽字符图（```text）讲解。',
     parameters: {
       title: { type: 'string', description: '图的标题（学科+概念，如「一致收敛：函数列与极限函数」）', required: true },
       text: { type: 'string', description: '字符示意图本体（用空格/横线/箭头排版；行不要超过 78 列）' },
