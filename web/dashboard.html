@@ -287,11 +287,10 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
     <div class="fine" style="font-size:11.5px;opacity:.66;margin-bottom:6px">8–20 位，字母 + 数字或标点。只保存校验值、不存明文；换电脑用「同一昵称 + 同一密码」就能找回全部记录。</div>
     <input id="acctPass" type="password" maxlength="20" placeholder="② 密码：8–20 位，字母 + 数字或标点" style="width:100%;box-sizing:border-box">
 
-    <div class="fine" style="font-size:12.5px;line-height:1.7;margin:12px 0 4px"><b>③ 是否愿意脱敏共享（可选，默认不传）</b></div>
+    <div class="fine" style="font-size:12.5px;line-height:1.7;margin:12px 0 4px"><b>③ 是否愿意脱敏共享（可选，该功能暂未上线）</b></div>
     <div class="fine" style="font-size:11.5px;opacity:.66;margin-bottom:6px;line-height:1.75">
-      <b>不会传</b>：昵称、密码、姓名、学号、题目原文、对话原文——这些在本地就被剔除。<br>
-      <b>会传</b>：课程、知识点、卡点、错型、题号、时间 + 一个代号，进发布者的公开 GitHub 仓库，脱敏后任何人可见。<br>
-      选「不愿意」就一条都不传，随时可改。注意：<b>目前只有 GitHub Issues 这一条通路</b>——没有 GitHub 账号的同学请直接选「不愿意」；有账号的同学可以权衡后自己决定。
+      <b>目前无论选「愿意」还是「不愿意」，都不会上传、也不会产生任何共享记录</b>——直接选「不愿意」即可，等功能真正上线会再单独提示你；答疑、学习档案、跨设备找回都不受影响。<br>
+      功能上线后会这样：<b>不会传</b>昵称、密码、姓名、学号、题目原文、对话原文（本地剔除）；<b>会传</b>课程、知识点、卡点、错型、题号、时间 + 代号，进发布者公开仓库。
     </div>
     <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap">
       <button type="button" class="ghost" data-consent="granted">愿意（脱敏后共享）</button>
@@ -461,7 +460,8 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
     </div>
     <div class="card" style="margin-top:14px">
       <h2 style="margin-top:0">脱敏互助：愿意帮到其他同学吗？</h2>
-      <div class="sub">这是可选项，默认<b>不传任何东西</b>。同意前请先看清四件事：</div>
+      <div class="notice blue" style="margin-bottom:8px"><b>该功能暂未上线：</b>现在无论选「愿意」还是「不愿意」，都不会上传、也不会产生任何共享记录。直接选「不愿意」即可，上线时会再提示你。</div>
+      <div class="sub">这是可选项，默认<b>不传任何东西</b>。功能上线后会按下面四条执行：</div>
       <ul class="fine" style="font-size:12.5px;line-height:1.85;margin:8px 0 6px 18px;padding:0">
         <li><b>传什么</b>：只有课程、知识点、卡点、错型、题号和时间的统计，加上一个代号（如 <code>U-3ACDE0</code>）。</li>
         <li><b>会自动脱敏</b>：姓名、密码、学号、题目原文、对话原文在本地就被剔除，不会进入上传内容。</li>
