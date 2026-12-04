@@ -634,9 +634,10 @@ export function applyInner(ctx, config = {}) {
     output: {
       schema: {
         type: 'object',
+        additionalProperties: false,
         properties: {
           text: { type: 'string' },
-          attachment: { type: 'object' },
+          attachment: { type: 'object', additionalProperties: true },
           path: { type: 'string' },
         },
       },
