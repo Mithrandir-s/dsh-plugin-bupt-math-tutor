@@ -34,6 +34,7 @@
     "web",
     "data/bank.json",
     "data/comp.json",
+    "data/knowledge.json",
     "locale/*.json",
     "docs",
     "icon.svg",
