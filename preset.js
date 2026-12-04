@@ -625,63 +625,33 @@ export function applyInner(ctx, config = {}) {
   register(defineTool({
     name: 'math_visualize',
     description:
-      '在对话里直接给出一张真实图片（PNG，不是代码块、不是链接）：把字符示意图（坐标系、数轴、集合关系、流程图、表格、推导结构）渲染成图片并显示在学生面前。讲新概念、讲几何直观、讲推导结构时用它。调用后只需在回答里用一句话引出这张图（例如「先看图」），不要粘贴字符图。',
+      '给学生画一张示意图：把字符示意图（坐标系、数轴、集合关系、流程图、表格、推导结构）渲染成 PNG，存进学生的学习档案，并返回一张等宽的字符版。这个界面不能在对话里直接嵌图，所以回答里要这样交代：先用一句话引出，再贴字符版，最后告诉学生「点任意对话顶部的『学习档案』→『最近生成的图』就能看到这张图」。讲新概念、讲几何直观、讲推导结构时用它。',
     parameters: {
       title: { type: 'string', description: '图的标题（学科+概念，如「一致收敛：函数列与极限函数」）', required: true },
       text: { type: 'string', description: '字符示意图本体（用空格/横线/箭头排版；行不要超过 78 列）' },
       note: { type: 'string', description: '一句话说明：这张图想让人看到什么（会画在图的下方）' },
     },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          text: { type: 'string' },
-          attachment: { type: 'object', additionalProperties: true },
-          path: { type: 'string' },
-        },
-      },
-      render(_args, value) {
-        const v = value && typeof value === 'object' ? value : { text: String(value || '') };
-        return [{ type: 'text', text: v.text || '' }];
-      },
-    },
+    output: textOutput,
     async execute(args = {}) {
       const who = identity();
       const { dir } = memoryFor(who.uid);
       const title = String(args.title || '示意图').trim();
       const body = String(args.text || '').replace(/\r/g, '').trim();
       const note = String(args.note || '').trim();
-      if (!body && !note) return { text: '这张图是空的：请在 text 里给出字符示意图。' };
+      const char = '字符版（可直接看）：\n```text\n' + (body || title) + '\n```';
+      if (!body && !note) return '这张图是空的：请在 text 里给出字符示意图。';
       const out = join(dir, 'visuals');
-      mkdirSync(out, { recursive: true });
       const file = join(out, 'fig-' + Date.now() + '.png');
-      const r = await renderPng(title, body || title, note, file);
-      if (!r.ok) {
-        return {
-          text: '图片渲染失败（' + (r.error || '未知原因') + '）。改用字符图给出：\n```text\n' + (body || title) + '\n```',
-        };
-      }
-      let attachment = null;
+      let err = '';
       try {
-        const store = ctx.get ? ctx.get('attachments') : (ctx.attachments || null);
-        if (store && typeof store.saveImage === 'function') {
-          attachment = await store.saveImage({ data: readFileSync(file), mediaType: 'image/png', name: title + '.png' });
-        }
+        mkdirSync(out, { recursive: true });
+        const r = await renderPng(title, body || title, note, file);
+        if (!r.ok) err = r.error || '未知原因';
       } catch (e) {
-        attachment = null;
+        err = String((e && e.message) || e);
       }
-      const text = attachment
-        ? '图已生成并直接显示在对话里（' + title + '）。在回答里用一句话引出即可，不要粘贴字符图；如果学生说看不到，再发字符版：\n```text\n' + (body || title) + '\n```'
-        : '图片已生成：' + file + '\n（当前界面无法内嵌图片，请用一句话说明并附等宽字符版：）\n```text\n' + (body || title) + '\n```';
-      return { text, attachment, path: file };
-    },
-    presentResult(_args, value) {
-      const v = value && typeof value === 'object' ? value : {};
-      const content = [];
-      if (v.attachment) content.push({ type: 'image', attachment: v.attachment });
-      content.push({ type: 'text', text: v.attachment ? '示意图已生成。' : (v.text || '') });
-      return { card: 'generic', title: '示意图', content };
+      if (err) return '图片渲染失败（' + err + '）。这张图没有存进档案，先用字符版讲：\n' + char;
+      return '图已生成，已存进这位学生的学习档案：' + file + '\n学生查看方式：任意对话顶部的「学习档案」→「最近生成的图」。回答里先用一句话引出这张图，再贴下面的字符版兜底：\n' + char;
     },
   }));
 

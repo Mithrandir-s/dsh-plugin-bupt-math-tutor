@@ -93,7 +93,11 @@ input:focus{outline:0;border-color:rgba(94,168,255,.65);box-shadow:0 0 0 3px rgb
 
 /* ── 卡片与指标 ───────────────────────────────────── */
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:14px;margin-bottom:22px}
-.card{
+  .figgrid { display: flex; flex-wrap: wrap; gap: 14px; }
+  .figgrid figure { margin: 0; flex: 1 1 260px; max-width: 460px; }
+  .figgrid img { width: 100%; border: 1px solid var(--line, #23272f); border-radius: 12px; background: #f8fafc; cursor: zoom-in; }
+  .figgrid figcaption { font-size: 12px; color: var(--muted, #94a3b8); margin-top: 4px; }
+  .card {
   background:linear-gradient(180deg,rgba(255,255,255,.022),transparent 42%),var(--surface);
   border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;
   box-shadow:var(--shadow);margin-bottom:14px;
@@ -361,6 +365,11 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
       </div>
       <div class="sub" style="margin-top:10px" id="heroConsent"></div>
     </div>
+    <div class="card" style="margin-top:14px">
+      <h2>最近生成的图 <span class="sub" id="figNote" style="font-weight:400"></span></h2>
+      <div class="sub" style="margin-bottom:10px">老师讲概念时画的示意图都会自动存进你的档案。图上文字就是课堂板书，点开可看大图。</div>
+      <div id="figures" class="figgrid"></div>
+    </div>
     <div class="cols">
       <div class="card">
         <h2>薄弱考点（掌握度从低到高）</h2>
@@ -580,6 +589,23 @@ function renderSpark(s) {
   $('#sparkNote').textContent = `最近一次答疑：${s.stats.lastAt ? s.stats.lastAt.slice(0, 16).replace('T', ' ') : '暂无'}`;
 }
 
+function renderFigures(figs) {
+  const box = $('#figures');
+  if (!box) return;
+  const note = $('#figNote');
+  figs = Array.isArray(figs) ? figs : [];
+  if (note) note.textContent = figs.length ? `· 共 ${figs.length} 张` : '';
+  if (!figs.length) {
+    box.innerHTML = '<div class="empty">还没有图。问老师一个需要画图的概念（比如「用图讲讲万能代换」），生成后会出现在这里。</div>';
+    return;
+  }
+  box.innerHTML = figs.map((f) => {
+    const src = '__bupt-math/api/figure?name=' + encodeURIComponent(f.name);
+    const when = String(f.at || '').slice(0, 16).replace('T', ' ');
+    return `<figure><img src="${src}" alt="${esc(f.name)}" loading="lazy"><figcaption>${esc(when)}</figcaption></figure>`;
+  }).join('');
+}
+
 function renderRecent(s) {
   $('#recent').innerHTML = s.recent.length ? s.recent.map((r) => `
     <tr>
@@ -787,6 +813,7 @@ async function load(keepQuiz) {
   renderPeer(s);
   renderSpark(s);
   renderRecent(s);
+  renderFigures(s.figures);
   renderChips(s);
   renderShare(s);
   if ($('#heroAlias')) $('#heroAlias').textContent = (s.github && s.github.alias) || 'U-XXXXXX';
