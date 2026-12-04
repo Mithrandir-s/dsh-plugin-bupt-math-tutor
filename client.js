@@ -1,9 +1,12 @@
 /**
  * 北邮数学答疑 · 客户端插件（Web 端 UI）
  *
- * 两层：
- *   1) 原生「建立档案」卡——分三部分：昵称、密码、是否脱敏共享（走 /__bupt-math/api/*）；
- *   2) 仪表盘 iframe——宿主插件挂在 /__bupt-math/ 的学习档案页（统计卡、训练、错题本、足迹、设置、版本）。
+ * 设计要点（都是踩过坑换来的）：
+ *   1) 不用 <button>、不用 <label>、不靠 placeholder 传达信息——宿主主题会把这些元素的
+ *      文字吃掉（深色底上看不见）。所有文案一律放在带显式 color 的 <div> 里。
+ *   2) 不用 iframe 承载主面板：宿主对 /__bupt-math/* 的鉴权在 iframe 里不可靠，
+ *      白屏时用户会以为“面板没做”。主面板全部用原生 React 渲染，
+ *      详细版页面改为「在浏览器里打开」。
  *
  * 槽位：
  *   conversation.view        对话顶部「学习档案」页签
@@ -23,435 +26,374 @@ window.__ModuleLoader__.load({
     var PREFIX = "/__bupt-math/";
     var NS = "bupt-math";
 
+    var C = {
+      text: "#e8eef7",
+      dim: "rgba(226,232,240,.66)",
+      soft: "rgba(226,232,240,.45)",
+      green: "#86efac",
+      amber: "#fbbf24",
+      red: "#fca5a5",
+      blue: "#93c5fd",
+    };
+
     var COPY = {
       zh: {
         tab: "学习档案",
         section: "北邮数学答疑",
-        bindTitle: "第一步：建立你的学习档案",
-        bindIntro:
-          "填三样东西就能开始：昵称、密码、是否脱敏共享。没有登录我不会回答数学问题。",
-        s1: "① 昵称（档案名）",
-        s1hint: "1–24 字，建议用化名：它会写进你的档案和共享数据里，别用真实姓名或学号。",
-        s2: "② 密码",
-        s2hint:
-          "8–20 位，字母 + 数字或标点。只保存校验值、不存明文；换电脑用「同一昵称 + 同一密码」就能找回全部记录。",
-        s3: "③ 是否愿意脱敏共享（可选，默认不传）",
-        s3hint:
-          "不会传：昵称、密码、姓名、学号、题目原文、对话原文——这些在本地就被剔除。会传：课程、知识点、卡点、错型、题号、时间 + 一个代号，进发布者的公开 GitHub 仓库，脱敏后任何人可见。选「不愿意」就一条都不传，随时可改。注意：目前只有 GitHub Issues 这一条通路，没有 GitHub 账号的同学请直接选「不愿意」；有账号的同学可以权衡后自己决定。",
+        bindTitle: "第 1 步 · 建立你的学习档案",
+        bindIntro: "三样东西：昵称、密码、是否脱敏共享。没登录我不会回答数学问题。",
+        name: "① 昵称（档案名）",
+        nameHint: "1–24 字，建议化名：它会写进档案和共享数据里，别用真实姓名或学号。",
+        pass: "② 密码",
+        passHint: "8–20 位，字母 + 数字或标点。只存校验值；换电脑用「同昵称 + 同密码」就能找回全部记录。",
+        share: "③ 是否愿意脱敏共享（可选，默认不传）",
+        shareHint:
+          "不会传：昵称、密码、姓名、学号、题目原文、对话原文（本地剔除）。会传：课程、知识点、卡点、错型、题号、时间 + 代号，进发布者公开仓库，脱敏后任何人可见。只有 GitHub Issues 一条通路，没有账号就选「不愿意」，档案照常跨设备。",
         yes: "愿意（脱敏后共享）",
         no: "不愿意（推荐：没有 GitHub 账号）",
-        namePlaceholder: "① 昵称：1–24 字，用化名",
-        passPlaceholder: "② 密码：8–20 位，字母 + 数字或标点",
-        bind: "登录并恢复历史",
+        submit: "登录并恢复历史",
         bound: "已登录：",
         rebind: "换一个账号",
-        fail: "面板服务没有响应，请确认插件已启用后重启 Harness。",
-        ok: "登录成功，正在载入你的档案…",
-        consentOk: "已记录你的脱敏共享选择，之后可在面板「学情共享」里改。",
+        fail: "面板服务没有响应：请确认插件已启用，并重启 Harness 后再看。",
+        ok: "登录成功，档案已接入。",
         needName: "请先填昵称。",
         needPass: "请先填密码（8–20 位，字母 + 数字或标点）。",
+        study: "学习情况 · 我的档案",
+        sRecords: "答疑次数",
+        sPoints: "记录考点",
+        sMastery: "平均掌握度",
+        sMistakes: "错题本",
+        weak: "薄弱考点（先补这些）",
+        recent: "最近答疑",
+        none: "还没有记录。聊一次数学问题后，这里就会出现。",
+        ghOn: "GitHub 自动上报：已开启（每次答疑后自动发脱敏数据）",
+        ghOff: "GitHub 自动上报：未配置令牌（只在本机保存）",
+        shareOn: "脱敏共享：已同意",
+        shareOff: "脱敏共享：未同意（一条都不传）",
+        openPanel: "在浏览器打开完整面板 ↗",
+        reload: "重新读取",
+        loading: "正在读取档案…",
       },
       en: {
         tab: "Study Profile",
         section: "BUPT Math Tutor",
-        bindTitle: "Step 1: create your study profile",
-        bindIntro: "Three things: a nickname, a password, and whether to share anonymized data.",
-        s1: "1) Nickname (your profile name)",
-        s1hint: "1-24 chars. Use a pseudonym, not your real name or student ID.",
-        s2: "2) Password",
-        s2hint: "8-20 chars, letters plus digits or punctuation. Only a verifier is stored locally.",
-        s3: "3) Share anonymized data? (optional, off by default)",
-        s3hint:
-          "Never sent: nickname, password, real name, student ID, problem text, conversation text. Sent: course, knowledge point, stuck points, error types, problem ids, timestamps and an alias, into the maintainer's public GitHub repo. Only GitHub Issues is supported today, so students without a GitHub account should choose No.",
+        bindTitle: "Step 1 · create your study profile",
+        bindIntro: "A nickname, a password, and whether to share anonymized data.",
+        name: "1) Nickname",
+        nameHint: "1-24 chars; use a pseudonym, not your real name or student ID.",
+        pass: "2) Password",
+        passHint: "8-20 chars. Only a verifier is stored locally; same nickname + password restores your profile on any device.",
+        share: "3) Share anonymized data? (optional, off by default)",
+        shareHint:
+          "Never sent: nickname, password, real name, student ID, problem text, chat text. Sent: course, knowledge point, stuck points, error types, ids, timestamps + an alias, into a public repo. Only GitHub Issues is supported; without an account choose No.",
         yes: "Yes (anonymized)",
         no: "No (recommended without GitHub)",
-        namePlaceholder: "Your nickname (1-24 chars)",
-        passPlaceholder: "8-20 chars, letters + digits/punctuation",
-        bind: "Sign in and restore",
+        submit: "Sign in and restore",
         bound: "Signed in: ",
         rebind: "Switch account",
         fail: "Dashboard service is not responding. Enable the plugin and restart Harness.",
-        ok: "Signed in. Loading your profile...",
-        consentOk: "Sharing choice saved. You can change it in the panel later.",
+        ok: "Signed in.",
         needName: "Enter a nickname first.",
-        needPass: "Enter a password (8-20 chars, letters + digits/punctuation).",
+        needPass: "Enter a password (8-20 chars).",
+        study: "Study profile",
+        sRecords: "Sessions",
+        sPoints: "Points",
+        sMastery: "Mastery",
+        sMistakes: "Mistakes",
+        weak: "Weak points",
+        recent: "Recent sessions",
+        none: "No records yet. Ask one math question and this fills in.",
+        ghOn: "GitHub auto-upload: on",
+        ghOff: "GitHub auto-upload: no token",
+        shareOn: "Anonymized sharing: on",
+        shareOff: "Anonymized sharing: off",
+        openPanel: "Open full dashboard in browser ↗",
+        reload: "Refresh",
+        loading: "Loading…",
       },
     };
 
-    function baseOrigin() {
-      try {
-        return window.location.origin;
-      } catch {
-        return "";
-      }
+    function origin() {
+      try { return window.location.origin; } catch { return ""; }
     }
+    function url(path) { return origin() + PREFIX + path; }
 
-    function url(path) {
-      return baseOrigin() + PREFIX + path;
-    }
-
-    function frame(view, opts) {
-      return h("iframe", {
-        src: url("?embed=1&view=" + view),
-        style: {
-          display: "block",
-          width: "100%",
-          height: "100%",
-          minHeight: (opts && opts.minHeight) || "420px",
-          border: "none",
-          background: "transparent",
-        },
-        title: "BUPT Math Tutor",
+    function getJson(path) {
+      return fetch(url(path), { credentials: "same-origin" }).then(function (r) {
+        return r.ok ? r.json() : Promise.reject(new Error(String(r.status)));
       });
     }
 
-    function shell(children, pad) {
-      return h(
-        "div",
-        {
-          style: {
-            display: "flex",
-            flexDirection: "column",
-            gap: "12px",
-            height: "100%",
-            minHeight: 0,
-            padding: pad || "12px",
-            boxSizing: "border-box",
-          },
-        },
-        children
-      );
-    }
-
-    function bindCard(t, onDone) {
-      var state = useState({
-        loading: true,
-        bound: null,
-        name: "",
-        pass: "",
-        consent: "declined",
-        busy: false,
-        msg: "",
-      });
-      var s = state[0];
-      var set = state[1];
-
-      function patch(p) {
-        set({
-          loading: s.loading,
-          bound: s.bound,
-          name: s.name,
-          pass: s.pass,
-          consent: s.consent,
-          busy: s.busy,
-          msg: s.msg,
-          ...p,
+    function postJson(path, body) {
+      return fetch(url(path), {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body || {}),
+      }).then(function (r) {
+        return r.json().then(function (d) {
+          if (!r.ok || !d || d.ok === false) throw new Error((d && (d.message || d.error)) || String(r.status));
+          return d;
         });
-      }
+      });
+    }
 
-      useEffect(function () {
-        var alive = true;
-        fetch(url("api/summary"), { credentials: "same-origin" })
-          .then(function (r) {
-            return r.ok ? r.json() : Promise.reject(new Error(String(r.status)));
-          })
-          .then(function (data) {
-            if (alive) {
-              set({
-                loading: false,
-                bound: (data && data.binding) || null,
-                name: "",
-                pass: "",
-                consent: "declined",
-                busy: false,
-                msg: "",
-              });
-            }
-          })
-          .catch(function () {
-            if (alive) {
-              set({
-                loading: false,
-                bound: null,
-                name: "",
-                pass: "",
-                consent: "declined",
-                busy: false,
-                msg: t.fail,
-              });
-            }
-          });
-        return function () {
-          alive = false;
-        };
-      }, []);
+    var card = {
+      border: "1px solid rgba(96,165,250,.32)",
+      background: "linear-gradient(180deg, rgba(37,99,235,.12), rgba(15,23,42,.22))",
+      borderRadius: "14px",
+      padding: "14px 16px",
+      display: "flex",
+      flexDirection: "column",
+      gap: "10px",
+      color: C.text,
+      fontSize: "13px",
+      fontFamily: "inherit",
+    };
+    var title = { fontSize: "14px", fontWeight: 700, color: C.text };
+    var hint = { fontSize: "11.5px", lineHeight: 1.7, color: C.dim };
+    var label = { fontSize: "12.5px", fontWeight: 700, color: C.text, marginTop: "2px" };
+    var input = {
+      width: "100%",
+      boxSizing: "border-box",
+      padding: "9px 12px",
+      borderRadius: "10px",
+      border: "1px solid rgba(148,163,184,.35)",
+      background: "rgba(15,23,42,.6)",
+      color: C.text,
+      fontSize: "13px",
+      outline: "none",
+      WebkitTextFillColor: C.text,
+    };
+    var chip = {
+      display: "inline-block",
+      padding: "7px 12px",
+      borderRadius: "10px",
+      border: "1px solid rgba(148,163,184,.45)",
+      background: "rgba(15,23,42,.55)",
+      color: C.text,
+      fontSize: "12.5px",
+      cursor: "pointer",
+      userSelect: "none",
+    };
+    var chipOn = Object.assign({}, chip, {
+      border: "1px solid rgba(96,165,250,.9)",
+      background: "rgba(37,99,235,.38)",
+      fontWeight: 700,
+      color: "#fff",
+    });
+    var primary = {
+      display: "inline-block",
+      padding: "9px 18px",
+      borderRadius: "10px",
+      background: "linear-gradient(180deg,#3b82f6,#2563eb)",
+      color: "#fff",
+      fontSize: "13px",
+      fontWeight: 600,
+      cursor: "pointer",
+      userSelect: "none",
+      alignSelf: "flex-start",
+    };
+    var ghostLink = {
+      display: "inline-block",
+      color: C.blue,
+      fontSize: "12.5px",
+      cursor: "pointer",
+      textDecoration: "underline",
+      userSelect: "none",
+    };
+
+    function text(style, content) {
+      return h("div", { style: style }, content);
+    }
+
+    function bindCard(t, onChanged) {
+      var st = useState({ loading: true, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: "", bad: false });
+      var s = st[0];
+      var set = st[1];
+      function patch(p) { set(Object.assign({}, s, p)); }
+
+      function load() {
+        getJson("api/summary")
+          .then(function (d) { set({ loading: false, bound: (d && d.binding) || null, name: "", pass: "", consent: "declined", busy: false, msg: "", bad: false }); })
+          .catch(function () { set({ loading: false, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: t.fail, bad: true }); });
+      }
+      useEffect(load, []);
 
       function submit() {
         var name = s.name.trim();
         var pass = s.pass;
-        if (!name) return patch({ msg: t.needName });
-        if (!pass) return patch({ msg: t.needPass });
+        if (!name) return patch({ msg: t.needName, bad: true });
+        if (!pass) return patch({ msg: t.needPass, bad: true });
         if (s.busy) return;
-        patch({ busy: true, msg: "" });
-        fetch(url("api/bind"), {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ username: name, password: pass }),
-        })
-          .then(function (r) {
-            return r.json().then(function (d) {
-              if (!r.ok || !d.ok) throw new Error((d && d.error) || String(r.status));
-              return d;
-            });
+        patch({ busy: true, msg: "", bad: false });
+        postJson("api/bind", { username: name, password: pass })
+          .then(function (d) {
+            return postJson("api/consent", { state: s.consent === "granted" ? "granted" : "declined" })
+              .catch(function () { return d; })
+              .then(function () { return d; });
           })
           .then(function (d) {
-            var consent = s.consent === "granted" ? "granted" : "declined";
-            return fetch(url("api/consent"), {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ state: consent }),
-            })
-              .then(function () {
-                return d;
-              })
-              .catch(function () {
-                return d;
-              });
+            set({ loading: false, bound: d.binding || (d.label ? { name: d.label } : {}), name: "", pass: "", consent: "declined", busy: false, msg: t.ok, bad: false });
+            if (typeof onChanged === "function") onChanged();
           })
-          .then(function (d) {
-            set({
-              loading: false,
-              bound: d.binding || (d.label ? { name: d.label } : {}),
-              name: "",
-              pass: "",
-              consent: "declined",
-              busy: false,
-              msg: t.ok + (s.consent === "granted" ? " " + t.consentOk : ""),
-            });
-            if (typeof onDone === "function") onDone(d);
-          })
-          .catch(function (e) {
-            patch({ busy: false, msg: String(e.message || e) });
-          });
+          .catch(function (e) { patch({ busy: false, msg: String(e.message || e), bad: true }); });
       }
 
-      var inputStyle = {
-        width: "100%",
-        boxSizing: "border-box",
-        padding: "9px 12px",
-        borderRadius: "10px",
-        border: "1px solid rgba(148,163,184,.35)",
-        background: "rgba(15,23,42,.55)",
-        color: "#f1f5f9",
-        fontSize: "13px",
-        outline: "none",
-      };
-      var labelStyle = { fontSize: "13px", fontWeight: 700, marginBottom: "4px", color: "#e2e8f0" };
-      var hintStyle = { fontSize: "11.5px", lineHeight: 1.65, marginBottom: "6px", color: "rgba(226,232,240,.62)" };
-      var fieldStyle = { display: "flex", flexDirection: "column", gap: "2px" };
-      var rowStyle = { display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "2px" };
-      var chipStyle = {
-        padding: "7px 12px",
-        borderRadius: "10px",
-        border: "1px solid rgba(148,163,184,.45)",
-        background: "rgba(15,23,42,.55)",
-        color: "#e2e8f0",
-        fontSize: "12.5px",
-        cursor: "pointer",
-      };
-      var chipOnStyle = Object.assign({}, chipStyle, {
-        border: "1px solid rgba(96,165,250,.85)",
-        background: "rgba(37,99,235,.35)",
-        fontWeight: 700,
-      });
-      var btnStyle = {
-        padding: "9px 18px",
-        borderRadius: "10px",
-        border: "1px solid rgba(96,165,250,.5)",
-        background: "linear-gradient(180deg,#3b82f6,#2563eb)",
-        color: "#fff",
-        fontSize: "13px",
-        fontWeight: 600,
-        cursor: "pointer",
-        alignSelf: "flex-start",
-      };
-
-      function choice(value, label) {
-        return h(
-          "button",
-          {
-            type: "button",
-            style: s.consent === value ? chipOnStyle : chipStyle,
-            onClick: function () {
-              patch({ consent: value });
-            },
-          },
-          label
-        );
+      function choice(value, labelText) {
+        return h("div", {
+          role: "button",
+          tabIndex: 0,
+          style: s.consent === value ? chipOn : chip,
+          onClick: function () { patch({ consent: value }); },
+          onKeyDown: function (e) { if (e.key === "Enter" || e.key === " ") patch({ consent: value }); },
+        }, labelText);
       }
 
       var body;
       if (s.bound && s.bound.uid) {
-        body = h(
-          "div",
-          { style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
-          h("span", { style: { fontSize: "13px", opacity: 0.85 } }, t.bound + (s.bound.name || s.bound.label || "")),
-          h(
-            "button",
-            {
-              style: Object.assign({}, btnStyle, { background: "transparent", color: "inherit", fontWeight: 500 }),
-              onClick: function () {
-                set({ loading: false, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: "" });
-              },
-            },
-            t.rebind
-          )
+        body = h("div", { style: { display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" } },
+          text({ fontSize: "13px", color: C.green }, t.bound + (s.bound.name || s.bound.label || "")),
+          h("div", { role: "button", style: ghostLink, onClick: function () { set({ loading: false, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: "", bad: false }); } }, t.rebind)
         );
       } else {
-        body = h(
-          "div",
-          { style: { display: "flex", flexDirection: "column", gap: "12px" } },
-          h(
-            "div",
-            { style: fieldStyle },
-            h("div", { style: labelStyle }, t.s1),
-            h("div", { style: hintStyle }, t.s1hint),
-            h("input", {
-              style: inputStyle,
-              type: "text",
-              maxLength: 24,
-              value: s.name,
-              placeholder: t.namePlaceholder,
-              onChange: function (e) {
-                patch({ name: e.target.value });
-              },
-            })
-          ),
-          h(
-            "div",
-            { style: fieldStyle },
-            h("div", { style: labelStyle }, t.s2),
-            h("div", { style: hintStyle }, t.s2hint),
-            h("input", {
-              style: inputStyle,
-              type: "password",
-              maxLength: 20,
-              value: s.pass,
-              placeholder: t.passPlaceholder,
-              onChange: function (e) {
-                patch({ pass: e.target.value });
-              },
-              onKeyDown: function (e) {
-                if (e.key === "Enter") submit();
-              },
-            })
-          ),
-          h(
-            "div",
-            { style: fieldStyle },
-            h("div", { style: labelStyle }, t.s3),
-            h("div", { style: hintStyle }, t.s3hint),
-            h("div", { style: rowStyle }, choice("granted", t.yes), choice("declined", t.no)),
-            h(
-              "div",
-              { style: Object.assign({}, hintStyle, { marginTop: "6px", marginBottom: 0 }) },
-              "当前只有 GitHub Issues 一条通路：没有 GitHub 账号的同学直接选「不愿意」，档案照常保存、照样跨设备，只是不参与共享。"
-            )
-          ),
-          h("button", { style: btnStyle, disabled: s.busy, onClick: submit }, s.busy ? "…" : t.bind)
+        body = h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
+          text(label, t.name),
+          text(hint, t.nameHint),
+          h("input", {
+            style: input, type: "text", maxLength: 24, value: s.name,
+            onChange: function (e) { patch({ name: e.target.value }); },
+          }),
+          text(label, t.pass),
+          text(hint, t.passHint),
+          h("input", {
+            style: input, type: "password", maxLength: 20, value: s.pass,
+            onChange: function (e) { patch({ pass: e.target.value }); },
+            onKeyDown: function (e) { if (e.key === "Enter") submit(); },
+          }),
+          text(label, t.share),
+          text(hint, t.shareHint),
+          h("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap" } }, choice("granted", t.yes), choice("declined", t.no)),
+          h("div", { role: "button", style: Object.assign({}, primary, { opacity: s.busy ? 0.7 : 1 }), onClick: submit }, s.busy ? "…" : t.submit)
         );
       }
 
-      return h(
-        "div",
-        {
+      return h("div", { style: card },
+        text(title, t.bindTitle),
+        text({ fontSize: "12px", lineHeight: 1.65, color: C.dim }, t.bindIntro),
+        body,
+        s.msg ? text({ fontSize: "12px", lineHeight: 1.6, color: s.bad ? C.amber : C.green }, s.msg) : null
+      );
+    }
+
+    function studyCard(t) {
+      var st = useState({ loading: true, data: null, error: "" });
+      var s = st[0];
+      var set = st[1];
+
+      function load() {
+        set({ loading: true, data: s.data, error: "" });
+        getJson("api/summary")
+          .then(function (d) { set({ loading: false, data: d, error: "" }); })
+          .catch(function (e) { set({ loading: false, data: s.data, error: String(e.message || e) }); });
+      }
+      useEffect(load, []);
+
+      if (s.loading && !s.data) return h("div", { style: card }, text(hint, t.loading));
+      if (!s.data) {
+        return h("div", { style: card },
+          text(title, t.study),
+          text({ fontSize: "12.5px", lineHeight: 1.7, color: C.amber }, t.fail + (s.error ? "（" + s.error + "）" : "")),
+          h("div", { role: "button", style: ghostLink, onClick: load }, t.reload)
+        );
+      }
+
+      var d = s.data;
+      var bound = d.binding && d.binding.uid;
+      var mastery = d.mastery || { avg: 0, weak: [], count: 0 };
+      var stats = d.stats || { records: 0, mistakes: 0 };
+
+      function tile(value, name, tone) {
+        return h("div", {
           style: {
-            border: "1px solid rgba(96,165,250,.35)",
-            background: "linear-gradient(180deg, rgba(37,99,235,.14), rgba(15,23,42,.25))",
-            borderRadius: "14px",
-            padding: "14px 16px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "10px",
-            flex: "0 0 auto",
+            flex: "1 1 92px", minWidth: "92px", padding: "10px 12px", borderRadius: "12px",
+            border: "1px solid rgba(148,163,184,.22)", background: "rgba(15,23,42,.45)",
           },
         },
-        h("div", { style: { fontSize: "14px", fontWeight: 700 } }, t.bindTitle),
-        h("div", { style: { fontSize: "12px", lineHeight: 1.6, opacity: 0.72 } }, t.bindIntro),
-        body,
-        s.msg ? h("div", { style: { fontSize: "12px", color: "#fbbf24" } }, s.msg) : null
+          text({ fontSize: "19px", fontWeight: 700, color: tone || C.text }, String(value)),
+          text({ fontSize: "11px", color: C.soft, marginTop: "2px" }, name)
+        );
+      }
+
+      var weak = (mastery.weak || []).slice(0, 4).map(function (w) {
+        return h("div", { key: w.kp, style: { display: "flex", justifyContent: "space-between", gap: "10px", fontSize: "12.5px", padding: "3px 0", color: C.dim } },
+          text({ flex: "1 1 auto" }, w.kp),
+          text({ color: C.amber, flex: "0 0 auto" }, Math.round((w.level || 0) * 100) + "%")
+        );
+      });
+
+      var recent = (d.recent || []).slice(0, 4).map(function (r, i) {
+        var topic = String(r.topic || "").slice(0, 46);
+        return h("div", { key: i, style: { fontSize: "12px", lineHeight: 1.7, color: C.dim } },
+          text({ color: C.soft, fontSize: "11px" }, r.ts || ""),
+          text({ color: C.text }, topic + (String(r.topic || "").length > 46 ? "…" : ""))
+        );
+      });
+
+      var gh = d.github || {};
+      var consent = d.consent || {};
+      var panelUrl = url("?embed=0");
+
+      return h("div", { style: card },
+        h("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "10px" } },
+          text(title, t.study),
+          h("div", { role: "button", style: ghostLink, onClick: load }, t.reload)
+        ),
+        bound ? null : text({ fontSize: "12.5px", color: C.amber }, "先在上面的卡片里建立档案，这里才会有数据。"),
+        h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
+          tile(stats.records || 0, t.sRecords),
+          tile(mastery.count || 0, t.sPoints),
+          tile((mastery.avg || 0) + "%", t.sMastery, C.green),
+          tile(stats.mistakes || 0, t.sMistakes, C.red)
+        ),
+        weak.length ? h("div", null,
+          text({ fontSize: "12px", fontWeight: 700, color: C.text, marginTop: "2px" }, t.weak),
+          h("div", { style: { display: "flex", flexDirection: "column", gap: "0px" } }, weak)
+        ) : null,
+        h("div", null,
+          text({ fontSize: "12px", fontWeight: 700, color: C.text, marginTop: "2px" }, t.recent),
+          recent.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "4px" } }, recent) : text(hint, t.none)
+        ),
+        text({ fontSize: "11.5px", color: gh.configured ? C.green : C.soft }, gh.configured ? t.ghOn : t.ghOff),
+        text({ fontSize: "11.5px", color: consent.state === "granted" ? C.green : C.soft }, consent.state === "granted" ? t.shareOn : t.shareOff),
+        h("div", {
+          role: "button",
+          style: ghostLink,
+          onClick: function () { try { window.open(panelUrl, "_blank", "noopener"); } catch { /* 忽略 */ } },
+        }, t.openPanel)
       );
     }
 
     function apply(ctx) {
-      var NS_COPY = COPY;
-      try {
-        ctx.locale.register(NS, NS_COPY);
-      } catch {
-        /* 旧版本没有 locale.register 时忽略 */
-      }
-      var t =
-        typeof ctx.locale.bind === "function" ? ctx.locale.bind(NS) : function (key) { return COPY.zh[key]; };
+      try { ctx.locale.register(NS, COPY); } catch { /* 旧版本忽略 */ }
+      var t = typeof ctx.locale.bind === "function" ? ctx.locale.bind(NS) : function (key) { return COPY.zh[key]; };
 
-      function bumps() {
-        return function () {
-          var state = useState(0);
-          var tick = state[1];
-          return shell(
-            bindCard(t, function () {
-              tick(function (n) {
-                return n + 1;
-              });
-            }),
-            h(
-              "div",
-              { style: { flex: "1 1 auto", minHeight: 0, display: "flex" } },
-              frame("profile")
-            )
-          );
-        };
+      function panel() {
+        var st = useState(0);
+        var tick = st[1];
+        return h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", padding: "12px", boxSizing: "border-box" } },
+          bindCard(t, function () { tick(function (n) { return n + 1; }); }),
+          studyCard(t)
+        );
       }
 
-      ctx.slots.inject("conversation.view", function () {
-        return ctx.slots.register(
-          {
-            name: "conversation.view",
-            id: "bupt-math-profile",
-            order: 40,
-            label: function () {
-              return t("tab");
-            },
-            locale: NS,
-          },
-          bumps()
-        );
-      });
+      function mount(name, spec, make) {
+        ctx.slots.inject(name, function () { return ctx.slots.register(spec, make); });
+      }
 
-      ctx.slots.inject("settings.section", function () {
-        return ctx.slots.register(
-          {
-            name: "settings.section",
-            id: "bupt-math-tutor",
-            order: 120,
-            label: function () {
-              return t("section");
-            },
-            locale: NS,
-          },
-          bumps()
-        );
-      });
-
-      // 插件详情页（插件 → 已安装 → 点击本插件）里直接嵌我们的面板，
-      // 和 billion-context 一样是「点进插件就能用」的常驻入口。
-      ctx.slots.inject("plugins.bundle.config", function () {
-        return ctx.slots.register(
-          { name: "plugins.bundle.config", key: "dsh-plugin-bupt-math-tutor", locale: NS },
-          bumps()
-        );
-      });
+      mount("conversation.view", { name: "conversation.view", id: "bupt-math-profile", order: 40, label: function () { return t("tab"); }, locale: NS }, panel);
+      mount("settings.section", { name: "settings.section", id: "bupt-math-tutor", order: 120, label: function () { return t("section"); }, locale: NS }, panel);
+      mount("plugins.bundle.config", { name: "plugins.bundle.config", key: "dsh-plugin-bupt-math-tutor", locale: NS }, panel);
     }
 
     exports.apply = apply;
