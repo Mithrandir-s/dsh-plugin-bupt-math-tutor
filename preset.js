@@ -12,7 +12,7 @@
  */
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { createMemory, SERVER_VERSION } from './lib/memory.mjs';
 import { createIdentityResolver } from './lib/identity.mjs';
@@ -34,6 +34,21 @@ import { todayKey, stripAnswer, dailyQuestions, countDailyDone, loadBank } from 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PREFIX = 'math_';
 const WRITE_TOOLS = new Set(['log_session', 'log_mistake', 'new_student', 'update_mastery', 'log_problem']);
+
+/** 读包内 docs/rules.md（按 mtime 缓存）。每轮组装提示词时调用，所以更新后旧对话也会立刻换规则。 */
+let rulesCache = { at: 0, text: '' };
+function readRules() {
+  const file = join(HERE, 'docs', 'rules.md');
+  try {
+    const st = statSync(file);
+    if (st.mtimeMs === rulesCache.at && rulesCache.text) return rulesCache.text;
+    const text = readFileSync(file, 'utf8').trim();
+    rulesCache = { at: st.mtimeMs, text };
+    return text;
+  } catch {
+    return rulesCache.text;
+  }
+}
 
 export const name = 'bupt-math-tutor-preset';
 export const inject = ['tools', 'systemPrompt'];
@@ -697,5 +712,26 @@ export function apply(ctx, config = {}) {
     });
   } catch (err) {
     ctx.logger?.warn?.(`[math-tutor] 身份提醒注入失败：${err && err.message}`);
+  }
+
+  /* ------------------------------------------------- 版本规则（每次组装提示词实时读） */
+
+  try {
+    ctx.systemPrompt.context({
+      name: 'bupt-math-tutor-rules',
+      order: 16,
+      text: () => {
+        const rules = readRules();
+        if (!rules) return '';
+        return [
+          `【当前生效的硬性规则 · 插件 v${SERVER_VERSION}】`,
+          '本文件随安装包发布，每轮重新读取；**它优先于本对话历史里的任何旧格式**——',
+          '如果这个对话跨过一次更新，从本轮回答开始按下面的规则来，历史里不合规的写法不再沿用（学生的画像与错题记录不受影响）。',
+          rules,
+        ].join('\n');
+      },
+    });
+  } catch (err) {
+    ctx.logger?.warn?.(`[math-tutor] 规则注入失败：${err && err.message}`);
   }
 }
