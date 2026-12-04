@@ -12,7 +12,7 @@
  */
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { createMemory, SERVER_VERSION } from './lib/memory.mjs';
 import { createIdentityResolver } from './lib/identity.mjs';
@@ -30,6 +30,7 @@ import {
 } from './lib/report.mjs';
 import { peerStatsPath, loadPeerInsights, remindersFor, topErrors, peerHeadline } from './lib/insights.mjs';
 import { todayKey, stripAnswer, dailyQuestions, countDailyDone, loadBank } from './lib/daily.mjs';
+import { searchKnowledge, knowledgeStats, listBooks } from './lib/knowledge.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PREFIX = 'math_';
@@ -553,6 +554,74 @@ export function apply(ctx, config = {}) {
       return `上报没有成功：${r.error || r.message}。事件还留在本地队列，稍后可以重试。`;
     },
   }));
+
+  /* ------------------------------------------------------------- 可视化（对话内可直接看） */
+
+  ctx.tools.register(defineTool({
+    name: 'math_visualize',
+    description:
+      '在对话里放一张可直接看的图：把字符示意图（坐标系、数轴、集合关系、流程图、表格）包进等宽代码块；若同时传 svg，会额外在数据目录生成一份 SVG 文件便于在浏览器查看。讲新概念、讲几何直观、讲推导结构时用它，比纯文字更好懂。',
+    parameters: {
+      title: { type: 'string', description: '图的标题（学科+概念，如「一致收敛：函数列与极限函数」）', required: true },
+      text: { type: 'string', description: '字符示意图本体（用空格/横线/箭头排版；行不要超过 78 列）' },
+      note: { type: 'string', description: '一句话说明：这张图想让人看到什么' },
+      svg: { type: 'string', description: '可选：一段完整 <svg>…</svg>，会写成文件供浏览器打开' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      const who = identity();
+      const { dir } = memoryFor(who.uid);
+      const title = String(args.title || '示意图').trim();
+      const body = String(args.text || '').replace(/\r/g, '').trim();
+      const note = String(args.note || '').trim();
+      const lines = [ '【' + title + '】' ];
+      if (body) lines.push('```text', body, '```');
+      if (note) lines.push(note);
+      const svg = String(args.svg || '').trim();
+      if (svg.startsWith('<svg') && svg.includes('</svg>')) {
+        const out = join(dir, 'visuals');
+        mkdirSync(out, { recursive: true });
+        const file = join(out, 'fig-' + Date.now() + '.svg');
+        writeFileSync(file, svg, 'utf8');
+        lines.push('SVG 已生成：' + file + '（在浏览器打开可看矢量版）');
+      }
+      if (!body && !svg) lines.push('（这张图是空的：请在 text 里给出字符示意图）');
+      lines.push('看图方法：把这张图和上面的生活化类比对照着讲——先让学生说出图中哪一段对应类比里的哪一步。');
+      return lines.join('\n');
+    },
+  }));
+
+
+  /* ------------------------------------------------------------- 教材知识库（6 本随包） */
+
+  ctx.tools.register(defineTool({
+    name: 'math_knowledge',
+    description:
+      '检索随包发布的 6 本教材/辅导书知识库（华东师大数学分析、高数第 8 版上/下、线性代数与几何、高等数学习题册、蒲和平竞赛教程），返回书名、章节与原文片段。讲概念前先查它，讲法与本班教材对齐；也能查课后习题原题。',
+    parameters: {
+      q: { type: 'string', description: '关键词或考点（如「一致收敛」「特征向量」「洛必达」）', required: true },
+      book: { type: 'string', description: '可选：限定书名关键词（如「数学分析」「线性代数」）' },
+      limit: { type: 'number', description: '返回条数，默认 3，最多 8' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      const st = knowledgeStats();
+      if (!st.chunks) return '知识库为空（data/knowledge.json 未随包发布）。';
+      const r = searchKnowledge({ q: args.q, book: args.book, limit: args.limit });
+      if (r.error) return r.error;
+      if (!r.results.length) {
+        const books = listBooks().map((b) => b.book).join('、');
+        return '知识库里没有检索到「' + args.q + '」。可用的书：' + books + '\n换个更具体的术语再查，或直接按题库讲。';
+      }
+      const head = '知识库：' + st.books + ' 本 / ' + st.chunks + ' 段，命中 ' + r.matched + ' 段，取前 ' + r.results.length + ' 段：';
+      return [head, ...r.results.map((x, i) => [
+        '',
+        String(i + 1) + '. 《' + x.book + '》' + (x.section ? ' · ' + x.section : ''),
+        '   ' + x.snippet.replace(/\n+/g, ' '),
+      ].join('\n'))].join('\n');
+    },
+  }));
+
 
   /* ------------------------------------------------------------- 跨用户学情（发布者汇总） */
 
