@@ -1,6 +1,6 @@
 name: release
 
-# 推 v* 标签即自动发版：从 CHANGELOG.md 里抽出对应版本的段落，生成 GitHub Release。
+# 推 v* 标签即自动发版：从 更新日志.md 里抽出对应版本的段落，生成 GitHub Release。
 on:
   push:
     tags:
@@ -17,12 +17,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Extract release notes from CHANGELOG.md
+      - name: Extract release notes from 更新日志.md
         run: |
           node - "$GITHUB_REF_NAME" <<'JS'
           const fs = require('fs');
           const tag = String(process.argv[2] || '').replace(/^v/, '');
-          const md = fs.readFileSync('CHANGELOG.md', 'utf8');
+          const md = fs.readFileSync('更新日志.md', 'utf8');
           const lines = md.split(/\r?\n/);
           const out = [];
           let inside = false;

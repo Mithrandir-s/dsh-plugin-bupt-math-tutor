@@ -35,10 +35,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PREFIX = 'math_';
 const WRITE_TOOLS = new Set(['log_session', 'log_mistake', 'new_student', 'update_mastery', 'log_problem']);
 
-/** 读包内 docs/rules.md（按 mtime 缓存）。每轮组装提示词时调用，所以更新后旧对话也会立刻换规则。 */
+/** 读包内 lib/rules.md（按 mtime 缓存）。每轮组装提示词时调用，所以更新后旧对话也会立刻换规则。 */
 let rulesCache = { at: 0, text: '' };
 function readRules() {
-  const file = join(HERE, 'docs', 'rules.md');
+  const file = join(HERE, 'lib', 'rules.md');
   try {
     const st = statSync(file);
     if (st.mtimeMs === rulesCache.at && rulesCache.text) return rulesCache.text;
