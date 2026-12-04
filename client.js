@@ -290,87 +290,131 @@ window.__ModuleLoader__.load({
       var st = useState({ loading: true, data: null, error: "" });
       var s = st[0];
       var set = st[1];
+      var nt = useState("");
+      var notice = nt[0];
+      var setNotice = nt[1];
+      var sh = useState("");
+      var shown = sh[0];
+      var setShown = sh[1];
+      var panelUrl = url("?embed=0");
 
       function load() {
         set({ loading: true, data: s.data, error: "" });
-        getJson("api/summary")
-          .then(function (d) { set({ loading: false, data: d, error: "" }); })
-          .catch(function (e) { set({ loading: false, data: s.data, error: String(e.message || e) }); });
+        var started = Date.now();
+        Promise.all([
+          getJson("api/summary").catch(function (e) { return { __err: String((e && e.message) || e) }; }),
+          getJson("api/history").catch(function () { return null; }),
+        ]).then(function (res) {
+          var head = res[0];
+          var hist = res[1];
+          if (!head || head.__err) {
+            set({ loading: false, data: null, error: (head && head.__err) || "读取失败" });
+            setNotice("");
+            return;
+          }
+          if (hist && hist.totals) head.history = hist;
+          set({ loading: false, data: head, error: "" });
+          setNotice("已更新 " + new Date().toLocaleTimeString("zh-CN", { hour12: false }) + "（" + (Date.now() - started) + " ms）");
+        });
       }
       useEffect(load, []);
 
-      if (s.loading && !s.data) return h("div", { style: card }, text(hint, t("loading")));
-      if (!s.data) {
-        return h("div", { style: card },
-          text(title, t("study")),
-          text({ fontSize: "12.5px", lineHeight: 1.7, color: C.amber }, t("fail") + (s.error ? "（" + s.error + "）" : "")),
-          h("div", { role: "button", style: ghostLink, onClick: load }, t("reload"))
+      function openPanel() {
+        var opened = false;
+        try {
+          var a = document.createElement("a");
+          a.href = panelUrl;
+          a.target = "_blank";
+          a.rel = "noreferrer noopener";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          opened = true;
+        } catch (e) { /* 忽略 */ }
+        try {
+          var w = window.open(panelUrl, "_blank", "noopener,noreferrer");
+          if (w) opened = true;
+        } catch (e) { /* 忽略 */ }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(panelUrl).catch(function () {});
+        } catch (e) { /* 忽略 */ }
+        setShown(panelUrl);
+        setNotice(opened ? "已经尝试打开浏览器；没有反应的话，复制下面这行地址" : "这里打不开浏览器，复制下面这行地址到浏览器");
+      }
+
+      function action(label, onClick) {
+        return h("div", {
+          role: "button", tabIndex: 0, onClick: onClick,
+          onKeyDown: function (e) { if (e.key === "Enter" || e.key === " ") onClick(); },
+          style: { padding: "4px 9px", borderRadius: "8px", fontSize: "11.5px", color: C.soft, border: "1px solid rgba(148,163,184,.3)", cursor: "pointer", userSelect: "none" },
+        }, label);
+      }
+
+      function cell(value, label, tone) {
+        return h("div", {
+          style: { flex: "1 1 92px", minWidth: "92px", padding: "10px 12px", borderRadius: "12px", border: "1px solid rgba(148,163,184,.22)", background: "rgba(15,23,42,.45)" },
+        },
+          text({ fontSize: "19px", fontWeight: 700, color: tone || C.text }, String(value)),
+          text({ fontSize: "11px", color: C.soft, marginTop: "2px" }, label)
+        );
+      }
+
+      function row(name, value, key) {
+        return h("div", { key: key, style: { display: "flex", justifyContent: "space-between", gap: "10px", fontSize: "12.5px", padding: "3px 0", color: C.dim } },
+          text({ flex: "1 1 auto" }, name),
+          text({ color: C.soft, flex: "0 0 auto" }, value)
         );
       }
 
       var d = s.data;
-      var bound = d.binding && d.binding.uid;
-      var mastery = d.mastery || { avg: 0, weak: [], count: 0 };
-      var stats = d.stats || { records: 0, mistakes: 0 };
-
-      function tile(value, name, tone) {
-        return h("div", {
-          style: {
-            flex: "1 1 92px", minWidth: "92px", padding: "10px 12px", borderRadius: "12px",
-            border: "1px solid rgba(148,163,184,.22)", background: "rgba(15,23,42,.45)",
-          },
-        },
-          text({ fontSize: "19px", fontWeight: 700, color: tone || C.text }, String(value)),
-          text({ fontSize: "11px", color: C.soft, marginTop: "2px" }, name)
-        );
-      }
-
-      var weak = (mastery.weak || []).slice(0, 4).map(function (w) {
-        return h("div", { key: w.kp, style: { display: "flex", justifyContent: "space-between", gap: "10px", fontSize: "12.5px", padding: "3px 0", color: C.dim } },
-          text({ flex: "1 1 auto" }, w.kp),
-          text({ color: C.amber, flex: "0 0 auto" }, Math.round((w.level || 0) * 100) + "%")
-        );
-      });
-
-      var recent = (d.recent || []).slice(0, 4).map(function (r, i) {
-        var topic = String(r.topic || "").slice(0, 46);
-        return h("div", { key: i, style: { fontSize: "12px", lineHeight: 1.7, color: C.dim } },
-          text({ color: C.soft, fontSize: "11px" }, r.ts || ""),
-          text({ color: C.text }, topic + (String(r.topic || "").length > 46 ? "…" : ""))
-        );
-      });
-
-      var gh = d.github || {};
-      var consent = d.consent || {};
-      var panelUrl = url("?embed=0");
+      var bound = !!(d && d.binding && d.binding.uid);
+      var stats = (d && d.stats) || { records: 0, mistakes: 0 };
+      var mastery = (d && d.mastery) || { avg: 0, count: 0, weak: [] };
+      var weak = ((mastery.weak || []).slice(0, 4));
+      var recent = ((d && d.recent) || []).slice(0, 4);
+      var hist = (d && d.history) || {};
+      var totals = hist.totals || { asks: stats.records || 0, points: mastery.count || 0, mistakes: stats.mistakes || 0 };
+      var topPoints = (hist.points || []).slice(0, 5);
+      var gh = (d && d.github) || {};
+      var consent = (d && d.consent) || {};
 
       return h("div", { style: card },
-        h("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "10px" } },
+        h("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "10px", marginBottom: "6px" } },
           text(title, t("study")),
-          h("div", { role: "button", style: ghostLink, onClick: load }, t("reload"))
+          h("div", { style: { display: "flex", gap: "6px" } },
+            action(s.loading ? "读取中…" : t("reload"), load),
+            action(t("openPanel"), openPanel)
+          )
         ),
-        bound ? null : text({ fontSize: "12.5px", color: C.amber }, "先在上面的卡片里建立档案，这里才会有数据。"),
+        notice ? text({ fontSize: "11.5px", color: C.soft, marginBottom: "8px", lineHeight: 1.5 }, notice) : null,
+        shown ? text({ fontSize: "11px", color: C.accent, background: "rgba(15,23,42,.6)", border: "1px solid rgba(148,163,184,.25)", borderRadius: "8px", padding: "6px 8px", marginBottom: "10px", wordBreak: "break-all", userSelect: "text" }, shown) : null,
+        s.error ? text({ color: "#fca5a5", fontSize: "12px", marginBottom: "8px", lineHeight: 1.5 }, "读取失败：" + s.error) : null,
+        bound ? null : text({ fontSize: "12.5px", color: C.amber, marginBottom: "8px" }, "先在上面的卡片里建立档案，这里才会有数据。"),
         h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
-          tile(stats.records || 0, t("sRecords")),
-          tile(mastery.count || 0, t("sPoints")),
-          tile((mastery.avg || 0) + "%", t("sMastery"), C.green),
-          tile(stats.mistakes || 0, t("sMistakes"), C.red)
+          cell(totals.asks || 0, t("sRecords"), C.accent),
+          cell(totals.points || 0, t("sPoints"), C.green),
+          cell((mastery.avg || 0) + "%", t("sMastery"), C.green),
+          cell(totals.mistakes || 0, t("sMistakes"), C.red)
         ),
-        weak.length ? h("div", null,
-          text({ fontSize: "12px", fontWeight: 700, color: C.text, marginTop: "2px" }, t("weak")),
-          h("div", { style: { display: "flex", flexDirection: "column", gap: "0px" } }, weak)
+        weak.length ? h("div", { style: { marginTop: "10px" } },
+          text({ fontSize: "12px", fontWeight: 700, color: C.text }, t("weak")),
+          weak.map(function (w) { return row(w.kp || w.name || String(w), Math.round((w.level || 0) * 100) + "%", w.kp || String(w)); })
         ) : null,
-        h("div", null,
-          text({ fontSize: "12px", fontWeight: 700, color: C.text, marginTop: "2px" }, t("recent")),
-          recent.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "4px" } }, recent) : text(hint, t("none"))
+        topPoints.length ? h("div", { style: { marginTop: "10px" } },
+          text({ fontSize: "12px", fontWeight: 700, color: C.text }, "问过的考点"),
+          topPoints.map(function (p) { return row(p.name, p.asks + " 次 · 错 " + (p.mistakes || 0), p.name); })
+        ) : null,
+        h("div", { style: { marginTop: "10px" } },
+          text({ fontSize: "12px", fontWeight: 700, color: C.text }, t("recent")),
+          recent.length
+            ? h("div", { style: { display: "flex", flexDirection: "column", gap: "4px" } }, recent.map(function (r, i) {
+                var topic = String(r.topic || r.kp || "").slice(0, 46);
+                return row((r.ts ? String(r.ts).slice(0, 10) + " · " : "") + (topic || "答疑记录"), r.kp ? "" : "", i);
+              }))
+            : text(hint, t("none"))
         ),
-        text({ fontSize: "11.5px", color: gh.configured ? C.green : C.soft }, gh.configured ? t("ghOn") : t("ghOff")),
-        text({ fontSize: "11.5px", color: consent.state === "granted" ? C.green : C.soft }, consent.state === "granted" ? t("shareOn") : t("shareOff")),
-        h("div", {
-          role: "button",
-          style: ghostLink,
-          onClick: function () { try { window.open(panelUrl, "_blank", "noopener"); } catch { /* 忽略 */ } },
-        }, t("openPanel"))
+        text({ fontSize: "11.5px", color: gh.configured ? C.green : C.soft, marginTop: "8px" }, gh.configured ? t("ghOn") : t("ghOff")),
+        text({ fontSize: "11.5px", color: consent.state === "granted" ? C.green : C.soft }, consent.state === "granted" ? t("shareOn") : t("shareOff"))
       );
     }
 
