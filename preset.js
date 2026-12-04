@@ -580,7 +580,7 @@ export function apply(ctx, config = {}) {
   ctx.tools.register(defineTool({
     name: 'math_visualize',
     description:
-      '在对话里放一张可直接看的图：把字符示意图（坐标系、数轴、集合关系、流程图、表格）包进等宽代码块；若同时传 svg，会额外在数据目录生成一份 SVG 文件便于在浏览器查看。讲新概念、讲几何直观、讲推导结构时用它，比纯文字更好懂。',
+      '在对话里放一张可直接看的图：把字符示意图（坐标系、数轴、集合关系、流程图、表格）包进等宽代码块。**工具返回的那段图必须原样复制进你的回答正文**（工具卡片会被折叠，学生看不到），否则等于没画。讲新概念、讲几何直观、讲推导结构时用它。',
     parameters: {
       title: { type: 'string', description: '图的标题（学科+概念，如「一致收敛：函数列与极限函数」）', required: true },
       text: { type: 'string', description: '字符示意图本体（用空格/横线/箭头排版；行不要超过 78 列）' },
@@ -594,7 +594,8 @@ export function apply(ctx, config = {}) {
       const title = String(args.title || '示意图').trim();
       const body = String(args.text || '').replace(/\r/g, '').trim();
       const note = String(args.note || '').trim();
-      const lines = [ '【' + title + '】' ];
+      // 工具结果默认折叠在「工具调用」卡片里；图必须由模型搬进回答正文，学生才看得见。
+      const lines = [ '【必须把下面整段原样复制到你的回答正文（不要只留在工具卡片里）】', '【' + title + '】' ];
       if (body) lines.push('```text', body, '```');
       if (note) lines.push(note);
       const svg = String(args.svg || '').trim();
@@ -603,10 +604,9 @@ export function apply(ctx, config = {}) {
         mkdirSync(out, { recursive: true });
         const file = join(out, 'fig-' + Date.now() + '.svg');
         writeFileSync(file, svg, 'utf8');
-        lines.push('SVG 已生成：' + file + '（在浏览器打开可看矢量版）');
+        lines.push('（矢量版可另存：<file:///' + file.replace(/\\/g, '/') + '>）');
       }
       if (!body && !svg) lines.push('（这张图是空的：请在 text 里给出字符示意图）');
-      lines.push('看图方法：把这张图和上面的生活化类比对照着讲——先让学生说出图中哪一段对应类比里的哪一步。');
       return lines.join('\n');
     },
   }));
