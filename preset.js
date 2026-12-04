@@ -580,12 +580,12 @@ export function apply(ctx, config = {}) {
   ctx.tools.register(defineTool({
     name: 'math_visualize',
     description:
-      '在对话里放一张可直接看的图：把字符示意图（坐标系、数轴、集合关系、流程图、表格）包进等宽代码块。**工具返回的那段图必须原样复制进你的回答正文**（工具卡片会被折叠，学生看不到），否则等于没画。讲新概念、讲几何直观、讲推导结构时用它。',
+      '在对话里放一张可直接看的图（真实图片，不是代码块）：把字符示意图（坐标系、数轴、集合关系、流程图、表格）转成 PNG 风格的 SVG 图片。**工具返回的那段（标题+图片+说明）必须原样复制进你的回答正文**，工具卡片会被折叠、学生看不到。讲新概念、讲几何直观、讲推导结构时用它。',
     parameters: {
       title: { type: 'string', description: '图的标题（学科+概念，如「一致收敛：函数列与极限函数」）', required: true },
       text: { type: 'string', description: '字符示意图本体（用空格/横线/箭头排版；行不要超过 78 列）' },
       note: { type: 'string', description: '一句话说明：这张图想让人看到什么' },
-      svg: { type: 'string', description: '可选：一段完整 <svg>…</svg>，会写成文件供浏览器打开' },
+      svg: { type: 'string', description: '可选：一段完整 <svg>…</svg>，直接用它当图片' },
     },
     output: textOutput,
     async execute(args = {}) {
@@ -594,19 +594,38 @@ export function apply(ctx, config = {}) {
       const title = String(args.title || '示意图').trim();
       const body = String(args.text || '').replace(/\r/g, '').trim();
       const note = String(args.note || '').trim();
-      // 工具结果默认折叠在「工具调用」卡片里；图必须由模型搬进回答正文，学生才看得见。
-      const lines = [ '【必须把下面整段原样复制到你的回答正文（不要只留在工具卡片里）】', '【' + title + '】' ];
-      if (body) lines.push('```text', body, '```');
-      if (note) lines.push(note);
-      const svg = String(args.svg || '').trim();
-      if (svg.startsWith('<svg') && svg.includes('</svg>')) {
-        const out = join(dir, 'visuals');
-        mkdirSync(out, { recursive: true });
-        const file = join(out, 'fig-' + Date.now() + '.svg');
-        writeFileSync(file, svg, 'utf8');
-        lines.push('（矢量版可另存：<file:///' + file.replace(/\\/g, '/') + '>）');
+      const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      // 把字符图转成一张 SVG 图片（白底深字、等宽字体），再用 data URI 内联进正文。
+      let svg = String(args.svg || '').trim();
+      if (!(svg.startsWith('<svg') && svg.includes('</svg>'))) {
+        if (!body) return '这张图是空的：请在 text 里给出字符示意图（或传 svg）。';
+        const lines = body.split('\n');
+        const cols = Math.max(...lines.map((l) => [...l].length), 20);
+        const fs = 15, lh = 22, pad = 26;
+        const w = Math.min(Math.round(cols * fs * 0.62 + pad * 2), 1400);
+        const h = lines.length * lh + pad * 2 + 46;
+        const textEls = lines.map((l, i) =>
+          '<text x="' + pad + '" y="' + (pad + 34 + i * lh) + '">' + esc(l) + '</text>').join('');
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">'
+          + '<rect width="100%" height="100%" fill="#f8fafc" stroke="#cbd5e1"/>'
+          + '<text x="' + pad + '" y="' + (pad + 4) + '" font-size="17" font-weight="700" fill="#0f172a" font-family="Segoe UI, Microsoft YaHei, sans-serif">' + esc(title) + '</text>'
+          + '<g font-family="Consolas, Cascadia Mono, monospace" font-size="' + fs + '" fill="#1e293b" xml:space="preserve">' + textEls + '</g>'
+          + '</svg>';
       }
-      if (!body && !svg) lines.push('（这张图是空的：请在 text 里给出字符示意图）');
+      const out = join(dir, 'visuals');
+      mkdirSync(out, { recursive: true });
+      const file = join(out, 'fig-' + Date.now() + '.svg');
+      writeFileSync(file, svg, 'utf8');
+      const dataUri = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
+      const lines = [
+        '【必须把下面整段（标题 + 图片 + 说明）原样复制到你的回答正文，不要只留在工具卡片里】',
+        '**' + title + '**',
+        '',
+        '![' + title + '](' + dataUri + ')',
+      ];
+      if (note) lines.push('', note);
+      lines.push('', '（若上图没有显示，下面是等宽字符版，可直接看：）', '```text', body || title, '```');
+      lines.push('', '（矢量源文件：<file:///' + file.replace(/\\/g, '/') + '>）');
       return lines.join('\n');
     },
   }));

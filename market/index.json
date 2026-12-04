@@ -27,6 +27,18 @@
       },
       "versions": [
         {
+          "version": "3.8.3",
+          "publishTimestamp": 1796376987,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
+            "commit": "1ec2e03538dab2194d7d76016fba6bbe0325c11c"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5"
+          }
+        },
+        {
           "version": "3.8.2",
           "publishTimestamp": 1796376031,
           "source": {
