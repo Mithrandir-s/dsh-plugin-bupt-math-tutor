@@ -113,10 +113,32 @@ window.__ModuleLoader__.load({
       },
     };
 
+    var serverOrigin = "";
     function origin() {
-      try { return window.location.origin; } catch { return ""; }
+      if (serverOrigin) return serverOrigin;
+      try {
+        var o = window.location.origin;
+        if (o && o !== "null" && !/^(file|app|chrome|about):/i.test(o)) return o;
+      } catch { /* 忽略 */ }
+      return "";
     }
     function url(path) { return origin() + PREFIX + path; }
+
+    function learnOrigin() {
+      // 相对地址永远能打到宿主；拿到它自己报告的 origin 再拼绝对链接。
+      try {
+        return fetch(PREFIX + "/origin", { credentials: "same-origin" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (d && d.origin) serverOrigin = String(d.origin);
+            return serverOrigin;
+          })
+          .catch(function () { return serverOrigin; });
+      } catch (e) {
+        return Promise.resolve(serverOrigin);
+      }
+    }
+    learnOrigin();
 
     function getJson(path) {
       return fetch(url(path), { credentials: "same-origin" }).then(function (r) {
@@ -297,6 +319,7 @@ window.__ModuleLoader__.load({
       var shown = sh[0];
       var setShown = sh[1];
       var panelUrl = url("?embed=0");
+      useEffect(function () { learnOrigin(); }, []);
 
       function load() {
         set({ loading: true, data: s.data, error: "" });
@@ -320,6 +343,7 @@ window.__ModuleLoader__.load({
       useEffect(load, []);
 
       function openPanel() {
+        panelUrl = (origin() || "") + PREFIX + "/?embed=0";
         var opened = false;
         try {
           var a = document.createElement("a");
