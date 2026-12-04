@@ -85,6 +85,7 @@ button.primary{
 button.primary:hover{background:linear-gradient(180deg,#3579d2,#28609e)}
 button.ghost{background:transparent;border-color:var(--line)}
 button.ghost:hover{background:rgba(255,255,255,.04)}
+button.ghost.on{border-color:rgba(94,168,255,.8);background:rgba(59,130,246,.22);color:#eaf3ff;font-weight:600}
 input{font:inherit;color:var(--txt);background:#0e1014;border:1px solid var(--line-strong);
   border-radius:10px;padding:8px 12px;min-width:0;transition:border-color .15s,box-shadow .15s}
 input::placeholder{color:var(--faint)}
@@ -280,22 +281,23 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
 
     <div class="fine" style="font-size:12.5px;line-height:1.7;margin-bottom:4px"><b>① 昵称（档案名）</b></div>
     <div class="fine" style="font-size:11.5px;opacity:.66;margin-bottom:6px">1–24 字，建议用化名：它会写进你的档案和共享数据里，别用真实姓名或学号。</div>
-    <input id="acctName" type="text" maxlength="24" placeholder="你的昵称（1–24 字）" style="width:100%;box-sizing:border-box">
+    <input id="acctName" type="text" maxlength="24" placeholder="① 昵称：1–24 字，用化名" style="width:100%;box-sizing:border-box">
 
     <div class="fine" style="font-size:12.5px;line-height:1.7;margin:12px 0 4px"><b>② 密码</b></div>
     <div class="fine" style="font-size:11.5px;opacity:.66;margin-bottom:6px">8–20 位，字母 + 数字或标点。只保存校验值、不存明文；换电脑用「同一昵称 + 同一密码」就能找回全部记录。</div>
-    <input id="acctPass" type="password" maxlength="20" placeholder="8–20 位，字母 + 数字或标点" style="width:100%;box-sizing:border-box">
+    <input id="acctPass" type="password" maxlength="20" placeholder="② 密码：8–20 位，字母 + 数字或标点" style="width:100%;box-sizing:border-box">
 
     <div class="fine" style="font-size:12.5px;line-height:1.7;margin:12px 0 4px"><b>③ 是否愿意脱敏共享（可选，默认不传）</b></div>
     <div class="fine" style="font-size:11.5px;opacity:.66;margin-bottom:6px;line-height:1.75">
       <b>不会传</b>：昵称、密码、姓名、学号、题目原文、对话原文——这些在本地就被剔除。<br>
       <b>会传</b>：课程、知识点、卡点、错型、题号、时间 + 一个代号，进发布者的公开 GitHub 仓库，脱敏后任何人可见。<br>
-      选「不愿意」就一条都不传，随时可改；<b>学生不需要自己的 GitHub 账号</b>。
+      选「不愿意」就一条都不传，随时可改。注意：<b>目前只有 GitHub Issues 这一条通路</b>——没有 GitHub 账号的同学请直接选「不愿意」；有账号的同学可以权衡后自己决定。
     </div>
-    <div style="display:flex;gap:16px;margin-bottom:12px">
-      <label class="fine" style="display:flex;align-items:center;gap:6px;font-size:12.5px"><input type="radio" name="consent" value="granted"> 愿意，脱敏后共享</label>
-      <label class="fine" style="display:flex;align-items:center;gap:6px;font-size:12.5px"><input type="radio" name="consent" value="declined" checked> 不愿意（默认）</label>
+    <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+      <button type="button" class="ghost" data-consent="granted">愿意（脱敏后共享）</button>
+      <button type="button" class="ghost on" data-consent="declined">不愿意（推荐：没有 GitHub 账号）</button>
     </div>
+    <input type="hidden" id="consentPick" value="declined">
 
     <button id="bindNow">登录并恢复历史</button>
     <div class="fine" id="bindMsg" style="margin-top:8px"></div>
@@ -777,6 +779,12 @@ async function load(keepQuiz) {
   renderBanners(u, s.versionInfo);
 }
 
+document.querySelectorAll('[data-consent]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    $('#consentPick').value = btn.dataset.consent;
+    document.querySelectorAll('[data-consent]').forEach((x) => x.classList.toggle('on', x === btn));
+  });
+});
 $('#bindNow').addEventListener('click', async () => {
   const name = $('#acctName').value.trim();
   const pass = $('#acctPass').value;
@@ -789,8 +797,7 @@ $('#bindNow').addEventListener('click', async () => {
     body: JSON.stringify({ username: name, password: pass }),
   });
   if (r.ok) {
-    const picked = document.querySelector('input[name="consent"]:checked');
-    const consent = picked ? picked.value : 'declined';
+    const consent = $('#consentPick').value || 'declined';
     await api('consent', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

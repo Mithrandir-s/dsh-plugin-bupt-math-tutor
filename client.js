@@ -37,11 +37,11 @@ window.__ModuleLoader__.load({
           "8–20 位，字母 + 数字或标点。只保存校验值、不存明文；换电脑用「同一昵称 + 同一密码」就能找回全部记录。",
         s3: "③ 是否愿意脱敏共享（可选，默认不传）",
         s3hint:
-          "不会传：昵称、密码、姓名、学号、题目原文、对话原文——这些在本地就被剔除。会传：课程、知识点、卡点、错型、题号、时间 + 一个代号，进发布者的公开 GitHub 仓库，脱敏后任何人可见。选「不愿意」就一条都不传，随时可改。学生不需要 GitHub 账号。",
-        yes: "愿意，脱敏后共享",
-        no: "不愿意（默认）",
-        namePlaceholder: "你的昵称（1–24 字）",
-        passPlaceholder: "8–20 位，字母 + 数字或标点",
+          "不会传：昵称、密码、姓名、学号、题目原文、对话原文——这些在本地就被剔除。会传：课程、知识点、卡点、错型、题号、时间 + 一个代号，进发布者的公开 GitHub 仓库，脱敏后任何人可见。选「不愿意」就一条都不传，随时可改。注意：目前只有 GitHub Issues 这一条通路，没有 GitHub 账号的同学请直接选「不愿意」；有账号的同学可以权衡后自己决定。",
+        yes: "愿意（脱敏后共享）",
+        no: "不愿意（推荐：没有 GitHub 账号）",
+        namePlaceholder: "① 昵称：1–24 字，用化名",
+        passPlaceholder: "② 密码：8–20 位，字母 + 数字或标点",
         bind: "登录并恢复历史",
         bound: "已登录：",
         rebind: "换一个账号",
@@ -62,9 +62,9 @@ window.__ModuleLoader__.load({
         s2hint: "8-20 chars, letters plus digits or punctuation. Only a verifier is stored locally.",
         s3: "3) Share anonymized data? (optional, off by default)",
         s3hint:
-          "Never sent: nickname, password, real name, student ID, problem text, conversation text. Sent: course, knowledge point, stuck points, error types, problem ids, timestamps and an alias, into the maintainer's public GitHub repo. Say no and nothing leaves this computer.",
-        yes: "Yes, share anonymized",
-        no: "No (default)",
+          "Never sent: nickname, password, real name, student ID, problem text, conversation text. Sent: course, knowledge point, stuck points, error types, problem ids, timestamps and an alias, into the maintainer's public GitHub repo. Only GitHub Issues is supported today, so students without a GitHub account should choose No.",
+        yes: "Yes (anonymized)",
+        no: "No (recommended without GitHub)",
         namePlaceholder: "Your nickname (1-24 chars)",
         passPlaceholder: "8-20 chars, letters + digits/punctuation",
         bind: "Sign in and restore",
@@ -244,14 +244,28 @@ window.__ModuleLoader__.load({
         borderRadius: "10px",
         border: "1px solid rgba(148,163,184,.35)",
         background: "rgba(15,23,42,.55)",
-        color: "inherit",
+        color: "#f1f5f9",
         fontSize: "13px",
         outline: "none",
       };
-      var labelStyle = { fontSize: "13px", fontWeight: 600, marginBottom: "4px" };
-      var hintStyle = { fontSize: "11.5px", lineHeight: 1.6, opacity: 0.66, marginBottom: "6px" };
+      var labelStyle = { fontSize: "13px", fontWeight: 700, marginBottom: "4px", color: "#e2e8f0" };
+      var hintStyle = { fontSize: "11.5px", lineHeight: 1.65, marginBottom: "6px", color: "rgba(226,232,240,.62)" };
       var fieldStyle = { display: "flex", flexDirection: "column", gap: "2px" };
-      var rowStyle = { display: "flex", gap: "14px", flexWrap: "wrap", marginTop: "2px" };
+      var rowStyle = { display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "2px" };
+      var chipStyle = {
+        padding: "7px 12px",
+        borderRadius: "10px",
+        border: "1px solid rgba(148,163,184,.45)",
+        background: "rgba(15,23,42,.55)",
+        color: "#e2e8f0",
+        fontSize: "12.5px",
+        cursor: "pointer",
+      };
+      var chipOnStyle = Object.assign({}, chipStyle, {
+        border: "1px solid rgba(96,165,250,.85)",
+        background: "rgba(37,99,235,.35)",
+        fontWeight: 700,
+      });
       var btnStyle = {
         padding: "9px 18px",
         borderRadius: "10px",
@@ -264,18 +278,16 @@ window.__ModuleLoader__.load({
         alignSelf: "flex-start",
       };
 
-      function radio(value, label) {
+      function choice(value, label) {
         return h(
-          "label",
-          { style: { display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", cursor: "pointer" } },
-          h("input", {
-            type: "radio",
-            name: "bupt-consent",
-            checked: s.consent === value,
-            onChange: function () {
+          "button",
+          {
+            type: "button",
+            style: s.consent === value ? chipOnStyle : chipStyle,
+            onClick: function () {
               patch({ consent: value });
             },
-          }),
+          },
           label
         );
       }
@@ -341,7 +353,12 @@ window.__ModuleLoader__.load({
             { style: fieldStyle },
             h("div", { style: labelStyle }, t.s3),
             h("div", { style: hintStyle }, t.s3hint),
-            h("div", { style: rowStyle }, radio("granted", t.yes), radio("declined", t.no))
+            h("div", { style: rowStyle }, choice("granted", t.yes), choice("declined", t.no)),
+            h(
+              "div",
+              { style: Object.assign({}, hintStyle, { marginTop: "6px", marginBottom: 0 }) },
+              "当前只有 GitHub Issues 一条通路：没有 GitHub 账号的同学直接选「不愿意」，档案照常保存、照样跨设备，只是不参与共享。"
+            )
           ),
           h("button", { style: btnStyle, disabled: s.busy, onClick: submit }, s.busy ? "…" : t.bind)
         );
