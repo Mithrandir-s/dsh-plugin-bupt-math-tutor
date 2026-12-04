@@ -308,7 +308,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function studyCard(t) {
+    function studyCard(t, reloadToken) {
       var st = useState({ loading: true, data: null, error: "" });
       var s = st[0];
       var set = st[1];
@@ -340,7 +340,7 @@ window.__ModuleLoader__.load({
           setNotice("已更新 " + new Date().toLocaleTimeString("zh-CN", { hour12: false }) + "（" + (Date.now() - started) + " ms）");
         });
       }
-      useEffect(load, []);
+      useEffect(load, [reloadToken]);
 
       function exportSnapshot() {
         // 桌面端的页面地址是自定义协议（dsh-app://），系统浏览器打不开，
@@ -405,6 +405,9 @@ window.__ModuleLoader__.load({
         shown ? text({ fontSize: "11px", color: C.accent, background: "rgba(15,23,42,.6)", border: "1px solid rgba(148,163,184,.25)", borderRadius: "8px", padding: "6px 8px", marginBottom: "10px", wordBreak: "break-all", userSelect: "text" }, shown) : null,
         s.error ? text({ color: "#fca5a5", fontSize: "12px", marginBottom: "8px", lineHeight: 1.5 }, "读取失败：" + s.error) : null,
         bound ? null : text({ fontSize: "12.5px", color: C.amber, marginBottom: "8px" }, "先在上面的卡片里建立档案，这里才会有数据。"),
+        bound && !totals.asks
+          ? text({ fontSize: "12.5px", color: C.amber, marginTop: "8px", marginBottom: "4px", lineHeight: 1.55 }, "这个档案还是新的：先问一道数学题，答疑结束会自动记一条，次数、考点和错题就会出现在这里。")
+          : null,
         h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
           cell(totals.asks || 0, t("sRecords"), C.accent),
           cell(totals.points || 0, t("sPoints"), C.green),
@@ -442,7 +445,8 @@ window.__ModuleLoader__.load({
         var tick = st[1];
         return h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", padding: "12px", boxSizing: "border-box" } },
           bindCard(t, function () { tick(function (n) { return n + 1; }); }),
-          studyCard(t)
+          // 登录/换账号后 tick 会变，studyCard 依赖它，所以会重新拉一次档案。
+          studyCard(t, st[0])
         );
       }
 
