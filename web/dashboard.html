@@ -287,7 +287,15 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
     <div class="fine" style="font-size:11.5px;opacity:.66;margin-bottom:6px">8–20 位，字母 + 数字或标点。只保存校验值、不存明文；换电脑用「同一昵称 + 同一密码」就能找回全部记录。</div>
     <input id="acctPass" type="password" maxlength="20" placeholder="② 密码：8–20 位，字母 + 数字或标点" style="width:100%;box-sizing:border-box">
 
-    <div class="fine" style="font-size:12.5px;line-height:1.7;margin:12px 0 4px"><b>③ 是否愿意脱敏共享（可选，该功能暂未上线）</b></div>
+    <div class="fine" style="font-size:12.5px;line-height:1.7;margin:12px 0 4px"><b>③ 学习路径（决定我怎么讲、出什么题）</b></div>
+    <div class="fine" style="font-size:11.5px;opacity:.66;margin-bottom:6px;line-height:1.75">选一次就行，之后不用在对话里再说；随时可以在「个性设置」或对话里改。常规＝按本班课程与考试，课后习题/期末真题为主；竞赛＝以竞赛真题、变形与构造为主。</div>
+    <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+      <button type="button" class="ghost on" data-mode="regular">常规大学教学</button>
+      <button type="button" class="ghost" data-mode="contest">大学生数学竞赛</button>
+    </div>
+    <input type="hidden" id="modePick" value="regular">
+
+    <div class="fine" style="font-size:12.5px;line-height:1.7;margin:12px 0 4px"><b>④ 是否愿意脱敏共享（可选，该功能暂未上线）</b></div>
     <div class="fine" style="font-size:11.5px;opacity:.66;margin-bottom:6px;line-height:1.75">
       <b>目前无论选「愿意」还是「不愿意」，都不会上传、也不会产生任何共享记录</b>——直接选「不愿意」即可，等功能真正上线会再单独提示你；答疑、学习档案、跨设备找回都不受影响。<br>
       功能上线后会这样：<b>不会传</b>昵称、密码、姓名、学号、题目原文、对话原文（本地剔除）；<b>会传</b>课程、知识点、卡点、错型、题号、时间 + 代号，进发布者公开仓库。
@@ -782,6 +790,12 @@ async function load(keepQuiz) {
   renderBanners(u, s.versionInfo);
 }
 
+document.querySelectorAll('[data-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    $('#modePick').value = btn.dataset.mode;
+    document.querySelectorAll('[data-mode]').forEach((x) => x.classList.toggle('on', x === btn));
+  });
+});
 document.querySelectorAll('[data-consent]').forEach((btn) => {
   btn.addEventListener('click', () => {
     $('#consentPick').value = btn.dataset.consent;
@@ -797,7 +811,7 @@ $('#bindNow').addEventListener('click', async () => {
   const r = await api('bind', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ username: name, password: pass }),
+    body: JSON.stringify({ username: name, password: pass, mode: $('#modePick').value || 'regular' }),
   });
   if (r.ok) {
     const consent = $('#consentPick').value || 'declined';
@@ -807,7 +821,7 @@ $('#bindNow').addEventListener('click', async () => {
       body: JSON.stringify({ state: consent }),
     }).catch(() => null);
     $('#acctPass').value = '';
-    $('#bindMsg').textContent = `已登录 ${r.label}（${r.masked}），同步：${r.sync === 'pull' ? '已从云端恢复历史' : r.sync === 'push' ? '本机记录已上传' : r.sync === 'off' ? '本机模式（未配置同步）' : '已同步'}；脱敏共享：${consent === 'granted' ? '已同意（可在「个性设置」改）' : '未同意（一条都不传）'}`;
+    $('#bindMsg').textContent = `已登录 ${r.label}（${r.masked}），学习路径：${r.mode === 'contest' ? '大学生数学竞赛' : '常规大学教学'}，同步：${r.sync === 'pull' ? '已从云端恢复历史' : r.sync === 'push' ? '本机记录已上传' : r.sync === 'off' ? '本机模式（未配置同步）' : '已同步'}；脱敏共享：${consent === 'granted' ? '已同意（可在「个性设置」改）' : '未同意（一条都不传）'}`;
     load(true);
   } else {
     $('#bindMsg').textContent = r.error || '登录失败';

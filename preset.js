@@ -16,7 +16,7 @@ import { existsSync, readFileSync, statSync, mkdirSync, writeFileSync } from 'no
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { createMemory, SERVER_VERSION } from './lib/memory.mjs';
 import { createIdentityResolver } from './lib/identity.mjs';
-import { bindAccount, readBinding, clearBinding } from './lib/binding.mjs';
+import { bindAccount, readBinding, clearBinding, setMode, MODES } from './lib/binding.mjs';
 import { syncOnce, registerBinding } from './lib/sync.mjs';
 import { readConsent, setConsent, canUpload, consentHistory, CONSENT_TEXT } from './lib/consent.mjs';
 import { readGithubConfig, saveGithubConfig, uploadPending, aliasOf } from './lib/github.mjs';
@@ -332,11 +332,12 @@ export function apply(ctx, config = {}) {
     parameters: {
       username: { type: 'string', required: true, description: '学生的账户昵称（1–24 个字符，中英文数字均可）' },
       password: { type: 'string', required: true, description: '密码：8–20 位，字母、数字、标点组合（明文不落盘）' },
+      mode: { type: 'string', description: '学习路径：regular（常规大学教学）或 contest（大学生数学竞赛）；不填默认 regular' },
     },
     output: textOutput,
     async execute(args = {}) {
       try {
-        const data = bindAccount(root, { username: args.username, password: args.password });
+        const data = bindAccount(root, { username: args.username, password: args.password, mode: args.mode });
         instances.clear();
         let syncNote = '本机档案已就绪；注意：未配置同步地址时，换电脑看不到旧记录。';
         if (syncEndpoint) {
@@ -357,13 +358,32 @@ export function apply(ctx, config = {}) {
           else syncNote = '本机与云端已一致。';
         }
         return [
-          `已登录：${data.name}。用户名决定档案，密码在任何设备上认回它。`,
+          `已登录：${data.name}，学习路径：${MODES[data.mode] || MODES.regular}。用户名决定档案，密码在任何设备上认回它。`,
+          `路径随时可改：说「换成竞赛路径」或「换回常规路径」，我用 math_set_mode 切换。`,
           syncEndpoint
             ? `以后在任何电脑、任何账号里用同一个用户名 + 密码，新对话都会自动接上这份档案。${syncNote}`
             : syncNote,
         ].join('\n');
       } catch (err) {
         return `登录失败：${err && err.message}`;
+      }
+    },
+  }));
+
+  register(defineTool({
+    name: 'math_set_mode',
+    description:
+      '切换学习路径：regular（常规大学教学，考试/作业为主）或 contest（大学生数学竞赛，竞赛真题与变形为主）。学生说「以后按竞赛讲」「换回常规」时调用。',
+    parameters: {
+      mode: { type: 'string', required: true, description: 'regular 或 contest' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      try {
+        const data = setMode(root, args.mode);
+        return `已切换学习路径：${MODES[data.mode] || MODES.regular}。之后的回答与出题比重按这条路径来，历史记录不受影响。`;
+      } catch (err) {
+        return `切换失败：${err && err.message}`;
       }
     },
   }));
@@ -758,6 +778,11 @@ export function apply(ctx, config = {}) {
         const last = digest.length
           ? digest.map((d) => `${String(d.at).slice(0, 10)}「${d.topic || d.question || '未记主题'}」${d.stuck?.length ? `卡点 ${d.stuck.join('、')}` : ''}`).join('；')
           : '无';
+        const boundData = readBinding(root);
+        const mode = boundData && boundData.mode === 'contest' ? 'contest' : 'regular';
+        const modeLine = mode === 'contest'
+          ? '学习路径：**大学生数学竞赛**。以竞赛真题、变形与构造为主，本科内容只作铺垫；每轮至少 2 道竞赛真题/改编，讲法强调「这题在考什么变形」。'
+          : '学习路径：**常规大学教学**。按本班课程进度与考试要求讲，题目以课后习题、期末真题为主；每轮最多 1 道竞赛拔高题。';
         const boundLine = `用户名 ${who.label}：用户名相同就是同一个人，任何电脑、任何新对话都是同一份档案；密码用于在别处认回这份档案。`;
         const peerData = peer();
         const peerLine = peerData && peerData.events
@@ -766,6 +791,7 @@ export function apply(ctx, config = {}) {
         return [
           '【学习档案（插件自动注入，不要照抄给用户）】',
           bound,
+          modeLine,
           `已恢复：${stats.records} 次答疑、${stats.mistakes} 条错题、${stats.students} 份学生档案；最近一次：${last}。`,
           ...prefLines,
           peerLine,

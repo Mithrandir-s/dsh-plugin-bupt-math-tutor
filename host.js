@@ -68,10 +68,10 @@ export function apply(ctx, config = {}) {
         peer,
         syncEndpoint,
         binding: () => readBinding(root),
-        onBind: async ({ username, password } = {}) => {
-          const data = bindAccount(root, { username, password });
+        onBind: async ({ username, password, mode } = {}) => {
+          const data = bindAccount(root, { username, password, mode });
           instances.clear();
-          if (!syncEndpoint) return { ok: true, label: data.name, masked: data.name, sync: 'off' };
+          if (!syncEndpoint) return { ok: true, label: data.name, masked: data.name, mode: data.mode, sync: 'off' };
           const reg = await registerBinding({
             endpoint: syncEndpoint,
             uid: data.uid,
@@ -82,6 +82,7 @@ export function apply(ctx, config = {}) {
             ok: reg?.ok !== false,
             label: data.name,
             masked: data.name,
+            mode: data.mode,
             sync: reg?.ok === false ? 'error' : 'on',
             error: reg?.ok === false ? reg.error || '登录服务暂不可用' : undefined,
           };

@@ -46,7 +46,11 @@ window.__ModuleLoader__.load({
         nameHint: "1–24 字，建议化名：它会写进档案和共享数据里，别用真实姓名或学号。",
         pass: "② 密码",
         passHint: "8–20 位，字母 + 数字或标点。只存校验值；换电脑用「同昵称 + 同密码」就能找回全部记录。",
-        share: "③ 是否愿意脱敏共享（可选，默认不传；该功能暂未上线）",
+        path: "③ 学习路径",
+        pathHint: "常规：按本班课程与考试讲，课后习题/期末真题为主；竞赛：以竞赛真题与变形为主。建好后随时可换。",
+        modeRegular: "常规大学教学",
+        modeContest: "大学生数学竞赛",
+        share: "④ 是否愿意脱敏共享（可选，默认不传；该功能暂未上线）",
         shareHint:
           "目前无论选「愿意」还是「不愿意」，都不会上传、也不会产生任何共享记录，选「不愿意」即可；等功能上线会再单独提示你。答疑、学习档案、跨设备找回都不受影响。只有 GitHub Issues 一条通路，没有账号就选「不愿意」。",
         yes: "愿意（脱敏后共享）",
@@ -83,7 +87,11 @@ window.__ModuleLoader__.load({
         nameHint: "1-24 chars; use a pseudonym, not your real name or student ID.",
         pass: "2) Password",
         passHint: "8-20 chars. Only a verifier is stored locally; same nickname + password restores your profile on any device.",
-        share: "3) Share anonymized data? (optional, off by default)",
+        path: "3) Learning path",
+        pathHint: "Regular: follow your course and exams (homework / finals). Contest: competition problems and variants. Switch anytime.",
+        modeRegular: "Regular coursework",
+        modeContest: "Math competition",
+        share: "4) Share anonymized data? (optional, off by default)",
         shareHint:
           "Never sent: nickname, password, real name, student ID, problem text, chat text. Sent: course, knowledge point, stuck points, error types, ids, timestamps + an alias, into a public repo. Only GitHub Issues is supported; without an account choose No.",
         yes: "Yes (anonymized)",
@@ -230,15 +238,15 @@ window.__ModuleLoader__.load({
     }
 
     function bindCard(t, onChanged) {
-      var st = useState({ loading: true, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: "", bad: false });
+      var st = useState({ loading: true, bound: null, name: "", pass: "", consent: "declined", mode: "regular", busy: false, msg: "", bad: false });
       var s = st[0];
       var set = st[1];
       function patch(p) { set(Object.assign({}, s, p)); }
 
       function load() {
         getJson("api/summary")
-          .then(function (d) { set({ loading: false, bound: (d && d.binding) || null, name: "", pass: "", consent: "declined", busy: false, msg: "", bad: false }); })
-          .catch(function () { set({ loading: false, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: t("fail"), bad: true }); });
+          .then(function (d) { set({ loading: false, bound: (d && d.binding) || null, name: "", pass: "", consent: "declined", mode: (d && d.binding && d.binding.mode) || "regular", busy: false, msg: "", bad: false }); })
+          .catch(function () { set({ loading: false, bound: null, name: "", pass: "", consent: "declined", mode: "regular", busy: false, msg: t("fail"), bad: true }); });
       }
       useEffect(load, []);
 
@@ -249,7 +257,7 @@ window.__ModuleLoader__.load({
         if (!pass) return patch({ msg: t("needPass"), bad: true });
         if (s.busy) return;
         patch({ busy: true, msg: "", bad: false });
-        postJson("api/bind", { username: name, password: pass })
+        postJson("api/bind", { username: name, password: pass, mode: s.mode })
           .then(function (d) {
             return postJson("api/consent", { state: s.consent === "granted" ? "granted" : "declined" })
               .catch(function () { return d; })
@@ -272,11 +280,21 @@ window.__ModuleLoader__.load({
         }, labelText);
       }
 
+      function modeChoice(value, labelText) {
+        return h("div", {
+          role: "button",
+          tabIndex: 0,
+          style: s.mode === value ? chipOn : chip,
+          onClick: function () { patch({ mode: value }); },
+          onKeyDown: function (e) { if (e.key === "Enter" || e.key === " ") patch({ mode: value }); },
+        }, labelText);
+      }
+
       var body;
       if (s.bound && s.bound.uid) {
         body = h("div", { style: { display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" } },
-          text({ fontSize: "13px", color: C.green }, t("bound") + (s.bound.name || s.bound.label || "")),
-          h("div", { role: "button", style: ghostLink, onClick: function () { set({ loading: false, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: "", bad: false }); } }, t("rebind"))
+          text({ fontSize: "13px", color: C.green }, t("bound") + (s.bound.name || s.bound.label || "") + (s.bound.mode === "contest" ? "（竞赛路径）" : "（常规路径）")),
+          h("div", { role: "button", style: ghostLink, onClick: function () { set({ loading: false, bound: null, name: "", pass: "", consent: "declined", mode: s.bound && s.bound.mode || "regular", busy: false, msg: "", bad: false }); } }, t("rebind"))
         );
       } else {
         body = h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
@@ -293,6 +311,9 @@ window.__ModuleLoader__.load({
             onChange: function (e) { patch({ pass: e.target.value }); },
             onKeyDown: function (e) { if (e.key === "Enter") submit(); },
           }),
+          text(label, t("path")),
+          text(hint, t("pathHint")),
+          h("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap" } }, modeChoice("regular", t("modeRegular")), modeChoice("contest", t("modeContest"))),
           text(label, t("share")),
           text(hint, t("shareHint")),
           h("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap" } }, choice("granted", t("yes")), choice("declined", t("no"))),
