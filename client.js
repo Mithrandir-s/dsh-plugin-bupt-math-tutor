@@ -440,7 +440,7 @@ window.__ModuleLoader__.load({
         ) : null,
         topPoints.length ? h("div", { style: { marginTop: "10px" } },
           text({ fontSize: "12px", fontWeight: 700, color: C.text }, "问过的考点"),
-          topPoints.map(function (p) { return row(p.name, p.asks + " 次 · 错 " + (p.mistakes || 0), p.name); })
+          topPoints.map(function (p) { return row(p.kp || p.name || p.point || '未命名考点', p.asks + " 次 · 错 " + (p.mistakes || 0), p.kp || p.name); })
         ) : null,
         h("div", { style: { marginTop: "10px" } },
           text({ fontSize: "12px", fontWeight: 700, color: C.text }, t("asked")),
