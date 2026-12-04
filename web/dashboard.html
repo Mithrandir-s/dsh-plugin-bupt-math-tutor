@@ -484,6 +484,15 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
       </div>
     </div>
     <div class="card" style="margin-top:14px">
+      <h2 style="margin-top:0">学习路径（决定我怎么讲、出什么题）</h2>
+      <div class="sub">选一次就生效，不需要在对话里再说；随时可以换回来。</div>
+      <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+        <button class="ghost on" id="pathRegular">常规大学教学</button>
+        <button class="ghost" id="pathContest">大学生数学竞赛</button>
+      </div>
+      <div class="fine" id="pathMsg" style="margin-top:8px"></div>
+    </div>
+    <div class="card" style="margin-top:14px">
       <h2 style="margin-top:0">GitHub 中转站（有 GitHub 账号的同学填一次，之后全自动）</h2>
       <div class="sub">
         填一次自己的 GitHub 用户名 + 一个令牌，保存后插件会在<b>每次答疑结束时自动上传</b>脱敏事件，不再需要手动点。<br>
@@ -827,6 +836,23 @@ $('#bindNow').addEventListener('click', async () => {
     $('#bindMsg').textContent = r.error || '登录失败';
   }
 });
+async function setPath(mode) {
+  const r = await api('mode', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mode }),
+  });
+  if (r.ok) {
+    $('#pathRegular').classList.toggle('on', r.mode !== 'contest');
+    $('#pathContest').classList.toggle('on', r.mode === 'contest');
+    $('#pathMsg').textContent = '已切换：' + (r.mode === 'contest' ? '大学生数学竞赛' : '常规大学教学');
+    load(true);
+  } else {
+    $('#pathMsg').textContent = r.error || '切换失败（先登录再试）';
+  }
+}
+$('#pathRegular').addEventListener('click', () => setPath('regular'));
+$('#pathContest').addEventListener('click', () => setPath('contest'));
 $('#refresh').addEventListener('click', () => load(true));
 $('#copyDir').addEventListener('click', async () => {
   try {
