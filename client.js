@@ -2,8 +2,8 @@
  * 北邮数学答疑 · 客户端插件（Web 端 UI）
  *
  * 两层：
- *   1) 原生登录卡——用户名 + 密码（走 /__bupt-math/api/bind）；
- *   2) 仪表盘 iframe——宿主插件挂在 /__bupt-math/ 的学习档案页（统计卡、每日训练、错题本、学习足迹、版本/更新日志）。
+ *   1) 原生「建立档案」卡——分三部分：昵称、密码、是否脱敏共享（走 /__bupt-math/api/*）；
+ *   2) 仪表盘 iframe——宿主插件挂在 /__bupt-math/ 的学习档案页（统计卡、训练、错题本、足迹、设置、版本）。
  *
  * 槽位：
  *   conversation.view        对话顶部「学习档案」页签
@@ -27,33 +27,53 @@ window.__ModuleLoader__.load({
       zh: {
         tab: "学习档案",
         section: "北邮数学答疑",
-        bindTitle: "第一步：设置用户名和密码",
-        bindHint:
-          "用户名就是你的档案：同一个用户名在任何电脑、任何新对话里都会接上你之前问过的题、错题和画像。密码只用来登录，不会明文保存。换用户名就是换一份档案。",
-        namePlaceholder: "用户名（你的昵称，1–24 字）",
-        passPlaceholder: "密码（8–20 位，字母 + 数字或标点）",
-        bind: "登录 / 注册",
+        bindTitle: "第一步：建立你的学习档案",
+        bindIntro:
+          "填三样东西就能开始：昵称、密码、是否脱敏共享。没有登录我不会回答数学问题。",
+        s1: "① 昵称（档案名）",
+        s1hint: "1–24 字，建议用化名：它会写进你的档案和共享数据里，别用真实姓名或学号。",
+        s2: "② 密码",
+        s2hint:
+          "8–20 位，字母 + 数字或标点。只保存校验值、不存明文；换电脑用「同一昵称 + 同一密码」就能找回全部记录。",
+        s3: "③ 是否愿意脱敏共享（可选，默认不传）",
+        s3hint:
+          "不会传：昵称、密码、姓名、学号、题目原文、对话原文——这些在本地就被剔除。会传：课程、知识点、卡点、错型、题号、时间 + 一个代号，进发布者的公开 GitHub 仓库，脱敏后任何人可见。选「不愿意」就一条都不传，随时可改。学生不需要 GitHub 账号。",
+        yes: "愿意，脱敏后共享",
+        no: "不愿意（默认）",
+        namePlaceholder: "你的昵称（1–24 字）",
+        passPlaceholder: "8–20 位，字母 + 数字或标点",
+        bind: "登录并恢复历史",
         bound: "已登录：",
         rebind: "换一个账号",
         fail: "面板服务没有响应，请确认插件已启用后重启 Harness。",
         ok: "登录成功，正在载入你的档案…",
-        needName: "请先填用户名。",
+        consentOk: "已记录你的脱敏共享选择，之后可在面板「学情共享」里改。",
+        needName: "请先填昵称。",
         needPass: "请先填密码（8–20 位，字母 + 数字或标点）。",
       },
       en: {
         tab: "Study Profile",
         section: "BUPT Math Tutor",
-        bindTitle: "Step 1: set your username and password",
-        bindHint:
-          "Your username *is* your profile: the same username restores the same study profile (sessions, mistakes, mastery) on any computer and in any new conversation. The password is only used to sign in and is never stored in plain text.",
-        namePlaceholder: "Username (your nickname, 1-24 chars)",
-        passPlaceholder: "Password (8-20 chars, letters + digits/punctuation)",
-        bind: "Sign in / register",
+        bindTitle: "Step 1: create your study profile",
+        bindIntro: "Three things: a nickname, a password, and whether to share anonymized data.",
+        s1: "1) Nickname (your profile name)",
+        s1hint: "1-24 chars. Use a pseudonym, not your real name or student ID.",
+        s2: "2) Password",
+        s2hint: "8-20 chars, letters plus digits or punctuation. Only a verifier is stored locally.",
+        s3: "3) Share anonymized data? (optional, off by default)",
+        s3hint:
+          "Never sent: nickname, password, real name, student ID, problem text, conversation text. Sent: course, knowledge point, stuck points, error types, problem ids, timestamps and an alias, into the maintainer's public GitHub repo. Say no and nothing leaves this computer.",
+        yes: "Yes, share anonymized",
+        no: "No (default)",
+        namePlaceholder: "Your nickname (1-24 chars)",
+        passPlaceholder: "8-20 chars, letters + digits/punctuation",
+        bind: "Sign in and restore",
         bound: "Signed in: ",
         rebind: "Switch account",
         fail: "Dashboard service is not responding. Enable the plugin and restart Harness.",
         ok: "Signed in. Loading your profile...",
-        needName: "Enter a username first.",
+        consentOk: "Sharing choice saved. You can change it in the panel later.",
+        needName: "Enter a nickname first.",
         needPass: "Enter a password (8-20 chars, letters + digits/punctuation).",
       },
     };
@@ -104,7 +124,15 @@ window.__ModuleLoader__.load({
     }
 
     function bindCard(t, onDone) {
-      var state = useState({ loading: true, bound: null, name: "", pass: "", busy: false, msg: "" });
+      var state = useState({
+        loading: true,
+        bound: null,
+        name: "",
+        pass: "",
+        consent: "declined",
+        busy: false,
+        msg: "",
+      });
       var s = state[0];
       var set = state[1];
 
@@ -114,6 +142,7 @@ window.__ModuleLoader__.load({
           bound: s.bound,
           name: s.name,
           pass: s.pass,
+          consent: s.consent,
           busy: s.busy,
           msg: s.msg,
           ...p,
@@ -127,10 +156,30 @@ window.__ModuleLoader__.load({
             return r.ok ? r.json() : Promise.reject(new Error(String(r.status)));
           })
           .then(function (data) {
-            if (alive) set({ loading: false, bound: (data && data.binding) || null, name: "", pass: "", busy: false, msg: "" });
+            if (alive) {
+              set({
+                loading: false,
+                bound: (data && data.binding) || null,
+                name: "",
+                pass: "",
+                consent: "declined",
+                busy: false,
+                msg: "",
+              });
+            }
           })
           .catch(function () {
-            if (alive) set({ loading: false, bound: null, name: "", pass: "", busy: false, msg: t.fail });
+            if (alive) {
+              set({
+                loading: false,
+                bound: null,
+                name: "",
+                pass: "",
+                consent: "declined",
+                busy: false,
+                msg: t.fail,
+              });
+            }
           });
         return function () {
           alive = false;
@@ -157,7 +206,30 @@ window.__ModuleLoader__.load({
             });
           })
           .then(function (d) {
-            set({ loading: false, bound: d.binding || (d.label ? { name: d.label } : {}), name: "", pass: "", busy: false, msg: t.ok });
+            var consent = s.consent === "granted" ? "granted" : "declined";
+            return fetch(url("api/consent"), {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ state: consent }),
+            })
+              .then(function () {
+                return d;
+              })
+              .catch(function () {
+                return d;
+              });
+          })
+          .then(function (d) {
+            set({
+              loading: false,
+              bound: d.binding || (d.label ? { name: d.label } : {}),
+              name: "",
+              pass: "",
+              consent: "declined",
+              busy: false,
+              msg: t.ok + (s.consent === "granted" ? " " + t.consentOk : ""),
+            });
             if (typeof onDone === "function") onDone(d);
           })
           .catch(function (e) {
@@ -166,8 +238,8 @@ window.__ModuleLoader__.load({
       }
 
       var inputStyle = {
-        flex: "1 1 200px",
-        minWidth: "160px",
+        width: "100%",
+        boxSizing: "border-box",
         padding: "9px 12px",
         borderRadius: "10px",
         border: "1px solid rgba(148,163,184,.35)",
@@ -176,6 +248,10 @@ window.__ModuleLoader__.load({
         fontSize: "13px",
         outline: "none",
       };
+      var labelStyle = { fontSize: "13px", fontWeight: 600, marginBottom: "4px" };
+      var hintStyle = { fontSize: "11.5px", lineHeight: 1.6, opacity: 0.66, marginBottom: "6px" };
+      var fieldStyle = { display: "flex", flexDirection: "column", gap: "2px" };
+      var rowStyle = { display: "flex", gap: "14px", flexWrap: "wrap", marginTop: "2px" };
       var btnStyle = {
         padding: "9px 18px",
         borderRadius: "10px",
@@ -185,7 +261,24 @@ window.__ModuleLoader__.load({
         fontSize: "13px",
         fontWeight: 600,
         cursor: "pointer",
+        alignSelf: "flex-start",
       };
+
+      function radio(value, label) {
+        return h(
+          "label",
+          { style: { display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", cursor: "pointer" } },
+          h("input", {
+            type: "radio",
+            name: "bupt-consent",
+            checked: s.consent === value,
+            onChange: function () {
+              patch({ consent: value });
+            },
+          }),
+          label
+        );
+      }
 
       var body;
       if (s.bound && s.bound.uid) {
@@ -198,7 +291,7 @@ window.__ModuleLoader__.load({
             {
               style: Object.assign({}, btnStyle, { background: "transparent", color: "inherit", fontWeight: 500 }),
               onClick: function () {
-                set({ loading: false, bound: null, name: "", pass: "", busy: false, msg: "" });
+                set({ loading: false, bound: null, name: "", pass: "", consent: "declined", busy: false, msg: "" });
               },
             },
             t.rebind
@@ -207,30 +300,49 @@ window.__ModuleLoader__.load({
       } else {
         body = h(
           "div",
-          { style: { display: "flex", gap: "10px", flexWrap: "wrap" } },
-          h("input", {
-            style: inputStyle,
-            type: "text",
-            maxLength: 24,
-            value: s.name,
-            placeholder: t.namePlaceholder,
-            onChange: function (e) {
-              patch({ name: e.target.value });
-            },
-          }),
-          h("input", {
-            style: inputStyle,
-            type: "password",
-            maxLength: 20,
-            value: s.pass,
-            placeholder: t.passPlaceholder,
-            onChange: function (e) {
-              patch({ pass: e.target.value });
-            },
-            onKeyDown: function (e) {
-              if (e.key === "Enter") submit();
-            },
-          }),
+          { style: { display: "flex", flexDirection: "column", gap: "12px" } },
+          h(
+            "div",
+            { style: fieldStyle },
+            h("div", { style: labelStyle }, t.s1),
+            h("div", { style: hintStyle }, t.s1hint),
+            h("input", {
+              style: inputStyle,
+              type: "text",
+              maxLength: 24,
+              value: s.name,
+              placeholder: t.namePlaceholder,
+              onChange: function (e) {
+                patch({ name: e.target.value });
+              },
+            })
+          ),
+          h(
+            "div",
+            { style: fieldStyle },
+            h("div", { style: labelStyle }, t.s2),
+            h("div", { style: hintStyle }, t.s2hint),
+            h("input", {
+              style: inputStyle,
+              type: "password",
+              maxLength: 20,
+              value: s.pass,
+              placeholder: t.passPlaceholder,
+              onChange: function (e) {
+                patch({ pass: e.target.value });
+              },
+              onKeyDown: function (e) {
+                if (e.key === "Enter") submit();
+              },
+            })
+          ),
+          h(
+            "div",
+            { style: fieldStyle },
+            h("div", { style: labelStyle }, t.s3),
+            h("div", { style: hintStyle }, t.s3hint),
+            h("div", { style: rowStyle }, radio("granted", t.yes), radio("declined", t.no))
+          ),
           h("button", { style: btnStyle, disabled: s.busy, onClick: submit }, s.busy ? "…" : t.bind)
         );
       }
@@ -250,7 +362,7 @@ window.__ModuleLoader__.load({
           },
         },
         h("div", { style: { fontSize: "14px", fontWeight: 700 } }, t.bindTitle),
-        h("div", { style: { fontSize: "12px", lineHeight: 1.6, opacity: 0.72 } }, t.bindHint),
+        h("div", { style: { fontSize: "12px", lineHeight: 1.6, opacity: 0.72 } }, t.bindIntro),
         body,
         s.msg ? h("div", { style: { fontSize: "12px", color: "#fbbf24" } }, s.msg) : null
       );
@@ -266,6 +378,25 @@ window.__ModuleLoader__.load({
       var t =
         typeof ctx.locale.bind === "function" ? ctx.locale.bind(NS) : function (key) { return COPY.zh[key]; };
 
+      function bumps() {
+        return function () {
+          var state = useState(0);
+          var tick = state[1];
+          return shell(
+            bindCard(t, function () {
+              tick(function (n) {
+                return n + 1;
+              });
+            }),
+            h(
+              "div",
+              { style: { flex: "1 1 auto", minHeight: 0, display: "flex" } },
+              frame("profile")
+            )
+          );
+        };
+      }
+
       ctx.slots.inject("conversation.view", function () {
         return ctx.slots.register(
           {
@@ -277,22 +408,7 @@ window.__ModuleLoader__.load({
             },
             locale: NS,
           },
-          function () {
-            var state = useState(0);
-            var tick = state[1];
-            return shell(
-              bindCard(t, function () {
-                tick(function (n) {
-                  return n + 1;
-                });
-              }),
-              h(
-                "div",
-                { style: { flex: "1 1 auto", minHeight: 0, display: "flex" } },
-                frame("profile")
-              )
-            );
-          }
+          bumps()
         );
       });
 
@@ -307,22 +423,7 @@ window.__ModuleLoader__.load({
             },
             locale: NS,
           },
-          function () {
-            var state = useState(0);
-            var tick = state[1];
-            return shell(
-              bindCard(t, function () {
-                tick(function (n) {
-                  return n + 1;
-                });
-              }),
-              h(
-                "div",
-                { style: { flex: "1 1 auto", minHeight: 0, display: "flex" } },
-                frame("settings", { minHeight: "520px" })
-              )
-            );
-          }
+          bumps()
         );
       });
 
@@ -331,22 +432,7 @@ window.__ModuleLoader__.load({
       ctx.slots.inject("plugins.bundle.config", function () {
         return ctx.slots.register(
           { name: "plugins.bundle.config", key: "dsh-plugin-bupt-math-tutor", locale: NS },
-          function () {
-            var state = useState(0);
-            var tick = state[1];
-            return shell(
-              bindCard(t, function () {
-                tick(function (n) {
-                  return n + 1;
-                });
-              }),
-              h(
-                "div",
-                { style: { flex: "1 1 auto", minHeight: 0, display: "flex" } },
-                frame("settings", { minHeight: "560px" })
-              )
-            );
-          }
+          bumps()
         );
       });
     }
