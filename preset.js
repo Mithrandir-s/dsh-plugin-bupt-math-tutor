@@ -12,7 +12,9 @@
  */
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync, readFileSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, mkdirSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { createMemory, SERVER_VERSION } from './lib/memory.mjs';
 import { createIdentityResolver } from './lib/identity.mjs';
@@ -577,56 +579,85 @@ export function apply(ctx, config = {}) {
 
   /* ------------------------------------------------------------- 可视化（对话内可直接看） */
 
+  // 用 Windows 自带 GDI+ 把字符示意图渲染成 PNG，再作为附件直接显示在对话里。
+  function renderPng(title, body, note, outFile) {
+    return new Promise((resolve) => {
+      const tmp = join(tmpdir(), 'bupt-math-vis-' + process.pid + '-' + Date.now() + '.txt');
+      writeFileSync(tmp, body + (note ? '\n\n' + note : ''), 'utf8');
+      const script = join(HERE, 'lib', 'render.ps1');
+      const child = spawn('powershell.exe', [
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+        '-File', script, '-Title', title, '-TextFile', tmp, '-Out', outFile,
+      ], { windowsHide: true, stdio: 'ignore' });
+      const timer = setTimeout(() => { try { child.kill(); } catch {} resolve({ ok: false, error: '渲染超时' }); }, 15000);
+      child.on('error', (e) => { clearTimeout(timer); resolve({ ok: false, error: String(e && e.message || e) }); });
+      child.on('exit', (code) => {
+        clearTimeout(timer);
+        try { rmSync(tmp, { force: true }); } catch {}
+        resolve({ ok: code === 0 && existsSync(outFile), error: code === 0 ? '' : '渲染进程退出码 ' + code });
+      });
+    });
+  }
+
   ctx.tools.register(defineTool({
     name: 'math_visualize',
     description:
-      '在对话里放一张可直接看的图（真实图片，不是代码块）：把字符示意图（坐标系、数轴、集合关系、流程图、表格）转成 PNG 风格的 SVG 图片。**工具返回的那段（标题+图片+说明）必须原样复制进你的回答正文**，工具卡片会被折叠、学生看不到。讲新概念、讲几何直观、讲推导结构时用它。',
+      '在对话里直接给出一张真实图片（PNG，不是代码块、不是链接）：把字符示意图（坐标系、数轴、集合关系、流程图、表格、推导结构）渲染成图片并显示在学生面前。讲新概念、讲几何直观、讲推导结构时用它。调用后只需在回答里用一句话引出这张图（例如「先看图」），不要粘贴字符图。',
     parameters: {
       title: { type: 'string', description: '图的标题（学科+概念，如「一致收敛：函数列与极限函数」）', required: true },
       text: { type: 'string', description: '字符示意图本体（用空格/横线/箭头排版；行不要超过 78 列）' },
-      note: { type: 'string', description: '一句话说明：这张图想让人看到什么' },
-      svg: { type: 'string', description: '可选：一段完整 <svg>…</svg>，直接用它当图片' },
+      note: { type: 'string', description: '一句话说明：这张图想让人看到什么（会画在图的下方）' },
     },
-    output: textOutput,
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          text: { type: 'string' },
+          attachment: { type: 'object' },
+          path: { type: 'string' },
+        },
+      },
+      render(_args, value) {
+        const v = value && typeof value === 'object' ? value : { text: String(value || '') };
+        return [{ type: 'text', text: v.text || '' }];
+      },
+    },
     async execute(args = {}) {
       const who = identity();
       const { dir } = memoryFor(who.uid);
       const title = String(args.title || '示意图').trim();
       const body = String(args.text || '').replace(/\r/g, '').trim();
       const note = String(args.note || '').trim();
-      const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      // 把字符图转成一张 SVG 图片（白底深字、等宽字体），再用 data URI 内联进正文。
-      let svg = String(args.svg || '').trim();
-      if (!(svg.startsWith('<svg') && svg.includes('</svg>'))) {
-        if (!body) return '这张图是空的：请在 text 里给出字符示意图（或传 svg）。';
-        const lines = body.split('\n');
-        const cols = Math.max(...lines.map((l) => [...l].length), 20);
-        const fs = 15, lh = 22, pad = 26;
-        const w = Math.min(Math.round(cols * fs * 0.62 + pad * 2), 1400);
-        const h = lines.length * lh + pad * 2 + 46;
-        const textEls = lines.map((l, i) =>
-          '<text x="' + pad + '" y="' + (pad + 34 + i * lh) + '">' + esc(l) + '</text>').join('');
-        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">'
-          + '<rect width="100%" height="100%" fill="#f8fafc" stroke="#cbd5e1"/>'
-          + '<text x="' + pad + '" y="' + (pad + 4) + '" font-size="17" font-weight="700" fill="#0f172a" font-family="Segoe UI, Microsoft YaHei, sans-serif">' + esc(title) + '</text>'
-          + '<g font-family="Consolas, Cascadia Mono, monospace" font-size="' + fs + '" fill="#1e293b" xml:space="preserve">' + textEls + '</g>'
-          + '</svg>';
-      }
+      if (!body && !note) return { text: '这张图是空的：请在 text 里给出字符示意图。' };
       const out = join(dir, 'visuals');
       mkdirSync(out, { recursive: true });
-      const file = join(out, 'fig-' + Date.now() + '.svg');
-      writeFileSync(file, svg, 'utf8');
-      const dataUri = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
-      const lines = [
-        '【必须把下面整段（标题 + 图片 + 说明）原样复制到你的回答正文，不要只留在工具卡片里】',
-        '**' + title + '**',
-        '',
-        '![' + title + '](' + dataUri + ')',
-      ];
-      if (note) lines.push('', note);
-      lines.push('', '（若上图没有显示，下面是等宽字符版，可直接看：）', '```text', body || title, '```');
-      lines.push('', '（矢量源文件：<file:///' + file.replace(/\\/g, '/') + '>）');
-      return lines.join('\n');
+      const file = join(out, 'fig-' + Date.now() + '.png');
+      const r = await renderPng(title, body || title, note, file);
+      if (!r.ok) {
+        return {
+          text: '图片渲染失败（' + (r.error || '未知原因') + '）。改用字符图给出：\n```text\n' + (body || title) + '\n```',
+        };
+      }
+      let attachment = null;
+      try {
+        const store = ctx.get ? ctx.get('attachments') : (ctx.attachments || null);
+        if (store && typeof store.saveImage === 'function') {
+          attachment = await store.saveImage({ data: readFileSync(file), mediaType: 'image/png', name: title + '.png' });
+        }
+      } catch (e) {
+        attachment = null;
+      }
+      const text = attachment
+        ? '图已生成并直接显示在对话里（' + title + '）。在回答里用一句话引出即可，不要粘贴字符图；如果学生说看不到，再发字符版：\n```text\n' + (body || title) + '\n```'
+        : '图片已生成：' + file + '\n（当前界面无法内嵌图片，请用一句话说明并附等宽字符版：）\n```text\n' + (body || title) + '\n```';
+      return { text, attachment, path: file };
+    },
+    presentResult(_args, value) {
+      const v = value && typeof value === 'object' ? value : {};
+      const content = [];
+      if (v.attachment) content.push({ type: 'image', attachment: v.attachment });
+      content.push({ type: 'text', text: v.attachment ? '示意图已生成。' : (v.text || '') });
+      return { card: 'generic', title: '示意图', content };
     },
   }));
 
