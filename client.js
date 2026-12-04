@@ -70,7 +70,7 @@ window.__ModuleLoader__.load({
         ghOff: "GitHub 自动上报：未配置令牌（只在本机保存）",
         shareOn: "脱敏共享：已同意",
         shareOff: "脱敏共享：未同意（一条都不传）",
-        openPanel: "在浏览器打开完整面板 ↗",
+        openPanel: "导出学习档案快照",
         reload: "重新读取",
         loading: "正在读取档案…",
       },
@@ -107,7 +107,7 @@ window.__ModuleLoader__.load({
         ghOff: "GitHub auto-upload: no token",
         shareOn: "Anonymized sharing: on",
         shareOff: "Anonymized sharing: off",
-        openPanel: "Open full dashboard in browser ↗",
+        openPanel: "Export a snapshot",
         reload: "Refresh",
         loading: "Loading…",
       },
@@ -318,7 +318,7 @@ window.__ModuleLoader__.load({
       var sh = useState("");
       var shown = sh[0];
       var setShown = sh[1];
-      var panelUrl = url("?embed=0");
+      var panelUrl = url("?embed=0"); // 仅作留档，桌面端用不到
       useEffect(function () { learnOrigin(); }, []);
 
       function load() {
@@ -342,28 +342,19 @@ window.__ModuleLoader__.load({
       }
       useEffect(load, []);
 
-      function openPanel() {
-        panelUrl = (origin() || "") + PREFIX + "/?embed=0";
-        var opened = false;
-        try {
-          var a = document.createElement("a");
-          a.href = panelUrl;
-          a.target = "_blank";
-          a.rel = "noreferrer noopener";
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          opened = true;
-        } catch (e) { /* 忽略 */ }
-        try {
-          var w = window.open(panelUrl, "_blank", "noopener,noreferrer");
-          if (w) opened = true;
-        } catch (e) { /* 忽略 */ }
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(panelUrl).catch(function () {});
-        } catch (e) { /* 忽略 */ }
-        setShown(panelUrl);
-        setNotice(opened ? "已经尝试打开浏览器；没有反应的话，复制下面这行地址" : "这里打不开浏览器，复制下面这行地址到浏览器");
+      function exportSnapshot() {
+        // 桌面端的页面地址是自定义协议（dsh-app://），系统浏览器打不开，
+        // 所以这里改成「在档案目录里写一个独立 HTML」，任何浏览器都能离线打开。
+        setNotice("正在导出快照…");
+        setShown("");
+        postJson("api/snapshot", {})
+          .then(function (d) {
+            setShown(String(d.path || ""));
+            setNotice("快照已写好，用浏览器打开下面这个文件即可（离线、不需要登录）");
+          })
+          .catch(function (e) {
+            setNotice("导出失败：" + String((e && e.message) || e));
+          });
       }
 
       function action(label, onClick) {
@@ -407,7 +398,7 @@ window.__ModuleLoader__.load({
           text(title, t("study")),
           h("div", { style: { display: "flex", gap: "6px" } },
             action(s.loading ? "读取中…" : t("reload"), load),
-            action(t("openPanel"), openPanel)
+            action(t("openPanel"), exportSnapshot)
           )
         ),
         notice ? text({ fontSize: "11.5px", color: C.soft, marginBottom: "8px", lineHeight: 1.5 }, notice) : null,
