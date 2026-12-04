@@ -106,7 +106,30 @@ const textOutput = {
   render: (_args, value) => [{ type: 'text', text: String(value) }],
 };
 
+function logPresetError(ctx, err) {
+  const msg = `[${new Date().toISOString()}] ${err && err.stack ? err.stack : String(err)}\n`;
+  try {
+    const base = process.env.MATH_TUTOR_DATA_ROOT || join(process.env.USERPROFILE || process.env.HOME || '.', '.dsh', 'math-tutor');
+    mkdirSync(base, { recursive: true });
+    writeFileSync(join(base, 'preset-error.log'), msg, { flag: 'a' });
+  } catch { /* 日志失败不影响挂载 */ }
+  try { ctx?.logger?.warn?.('[math-tutor] 预设挂载异常（已写入 preset-error.log）：' + (err && err.message)); } catch { /* noop */ }
+}
+
 export function apply(ctx, config = {}) {
+  try {
+    return applyInner(ctx, config);
+  } catch (err) {
+    logPresetError(ctx, err);
+  }
+}
+
+export function applyInner(ctx, config = {}) {
+  try {
+    const base = process.env.MATH_TUTOR_DATA_ROOT || join(process.env.USERPROFILE || process.env.HOME || '.', '.dsh', 'math-tutor');
+    mkdirSync(base, { recursive: true });
+    writeFileSync(join(base, 'preset-mount.log'), `[${new Date().toISOString()}] apply start v${SERVER_VERSION}\n`, { flag: 'a' });
+  } catch { /* noop */ }
   const fallbackIdentity = createIdentityResolver({ identity: config.identity, identityEnv: config.identityEnv });
   const root = dataRoot(config);
   const syncEndpoint = String(config.syncEndpoint || '').trim();
@@ -510,7 +533,7 @@ export function apply(ctx, config = {}) {
 
   /* ------------------------------------------------------------- 隐私授权与 GitHub 中转 */
 
-  ctx.tools.register(defineTool({
+  register(defineTool({
     name: 'math_privacy',
     description:
       '脱敏共享的授权（红线：默认「还没问」，学生明确同意前一条数据都不上传）。action=status 看状态；grant 记录同意；decline 记录拒绝并停止一切外传。同时返回 GitHub 中转站是否已配置令牌。',
@@ -544,7 +567,7 @@ export function apply(ctx, config = {}) {
     },
   }));
 
-  ctx.tools.register(defineTool({
+  register(defineTool({
     name: 'math_share_github',
     description:
       '把脱敏后的学情事件（知识点/卡点/错型/题号/时间，代号）作为一条 GitHub Issue 上报到开发者仓库。必须已同意共享；没有令牌时返回一个预填好的提交链接。',
@@ -599,7 +622,7 @@ export function apply(ctx, config = {}) {
     });
   }
 
-  ctx.tools.register(defineTool({
+  register(defineTool({
     name: 'math_visualize',
     description:
       '在对话里直接给出一张真实图片（PNG，不是代码块、不是链接）：把字符示意图（坐标系、数轴、集合关系、流程图、表格、推导结构）渲染成图片并显示在学生面前。讲新概念、讲几何直观、讲推导结构时用它。调用后只需在回答里用一句话引出这张图（例如「先看图」），不要粘贴字符图。',
@@ -664,7 +687,7 @@ export function apply(ctx, config = {}) {
 
   /* ------------------------------------------------------------- 教材知识库（6 本随包） */
 
-  ctx.tools.register(defineTool({
+  register(defineTool({
     name: 'math_knowledge',
     description:
       '检索随包发布的 6 本教材/辅导书知识库（华东师大数学分析、高数第 8 版上/下、线性代数与几何、高等数学习题册、蒲和平竞赛教程），返回书名、章节与原文片段。讲概念前先查它，讲法与本班教材对齐；也能查课后习题原题。',
@@ -879,4 +902,9 @@ export function apply(ctx, config = {}) {
   } catch (err) {
     ctx.logger?.warn?.(`[math-tutor] 规则注入失败：${err && err.message}`);
   }
+
+  try {
+    const base = process.env.MATH_TUTOR_DATA_ROOT || join(process.env.USERPROFILE || process.env.HOME || '.', '.dsh', 'math-tutor');
+    writeFileSync(join(base, 'preset-mount.log'), `[${new Date().toISOString()}] apply done v${SERVER_VERSION}\n`, { flag: 'a' });
+  } catch { /* noop */ }
 }
