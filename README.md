@@ -38,9 +38,34 @@ https://mithrandir-s.github.io/dsh-plugin-bupt-math-tutor/market/index.json
 
 ## 脱敏互助（可选，默认不传）
 
-- 第一次对话会问一次「愿不愿意脱敏分享」；**不愿意 → 一条都不上传**，以后也不再问。
+- 第一次对话会问一次「愿不愿意脱敏分享」；**不愿意 → 一条都不上传**，以后也不再问，本地待上传队列当场清空。
 - 愿意 → 事件进本地队列，面板里点「上报」变成开发者仓库的一条 Issue（或生成手动提交链接）；只含课程、知识点、卡点、错型、题号、时间与代号。
+- **防灌水**：同一事件只报一次（本地指纹去重），两次上报至少间隔 10 分钟（面板可强制重试）；上报前可先点「检查仓库」，把仓库名/令牌错误在本地拦下。
 - 开发者用 `_tools/github-samples.mjs` 把这些 Issue 汇总成样本库，用来挑样题、调讲解顺序。
+
+## 两个仓库的关系（先看这个）
+
+这个项目用**两个独立的公开仓库**，各管一件事，互不干扰：
+
+| | 代码库 `dsh-plugin-bupt-math-tutor` | 数据中转库 `bupt-math-insights`（新建） |
+| --- | --- | --- |
+| 里面有什么 | 插件源码、CHANGELOG、tag、GitHub Pages 上的 `market/index.json` | 只有 issue（每条 = 一批脱敏事件），没有代码 |
+| 谁往里写 | 开发者：`git push` + 打 tag | 学生：插件「上报」或手动提交（只需 `issues:write` 令牌） |
+| 谁往里读 | 学生：`发现 → 索引源` 指向这里的 Pages 索引 | 开发者：`_tools/github-samples.mjs` 拉成样本库 |
+| 改它会影响 | 所有人怎么装、怎么更新 | 只影响脱敏样本汇到哪里 |
+
+索引里的 `source.commit` 指向**代码库**的提交；`github.json` 里的 repo 指向**数据中转库**。所以新建数据库不改代码、不改索引，最多把面板里的仓库名改一下（默认 `Mithrandir-s/bupt-math-insights`）。
+
+## 新建数据中转库（5 分钟）
+
+1. GitHub → New repository：名字 `bupt-math-insights`，**Public**，不要勾 README/.gitignore（留空即可）。
+2. Settings → General → 勾上 **Issues**。
+3. Issues → Labels → New label：名字 `student-report`，颜色随意（开发者汇总脚本按这个标签拉取）。
+4. （可选）Settings → Branches → 给 `main` 加分支保护，只允许自己合并。
+5. 学生侧：面板「GitHub 中转站」填 `你的账号/bupt-math-insights`，令牌选 Fine-grained token → 只勾 **Issues: Read and write**，只授权这个仓库；或点「上报」拿到手动提交链接直接提交。
+6. 开发者侧：`node _tools/github-samples.mjs --repo 你的账号/bupt-math-insights --out 用户\_汇总\github-samples.json`，之后每次跑都能拉到最新样本。
+
+> 换库只改面板里那一行；想让新装的插件默认指向别的仓库，改 `lib/github.mjs` 的 `DEFAULT_REPO` 后发一版。
 
 ## 安全
 

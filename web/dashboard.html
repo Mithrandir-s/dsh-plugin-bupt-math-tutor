@@ -436,6 +436,7 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
       <h2 style="margin-top:0">脱敏互助：你愿意帮到别的同学吗？</h2>
       <div class="sub">只上传「课程 / 知识点 / 卡点 / 错型 / 题号 / 时间」，GitHub 上只有代号；<b>不同意就一条都不传</b>。这是红线，随时可以改。</div>
       <div class="sub" style="margin-top:6px">当前状态：<b id="consentState">…</b></div>
+      <div class="sub" id="consentHistory" style="margin-top:4px"></div>
       <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
         <button class="primary" id="consentYes">我愿意（脱敏后）</button>
         <button class="ghost" id="consentNo">不愿意，一条都别传</button>
@@ -448,11 +449,13 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
         <input id="ghRepo" placeholder="owner/repo，默认 Mithrandir-s/bupt-math-insights" style="flex:1 1 300px;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.55);color:inherit;font-size:13px">
         <input id="ghToken" type="password" placeholder="issues:write 细粒度令牌（只存本机）" style="flex:1 1 260px;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.55);color:inherit;font-size:13px">
       </div>
-      <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+      <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
         <button class="primary" id="ghSave">保存</button>
+        <button class="ghost" id="ghVerify">检查仓库</button>
         <button class="ghost" id="ghUpload">上报本地队列</button>
         <span class="sub" id="ghNote"></span>
       </div>
+      <div class="sub" id="ghLast" style="margin-top:6px"></div>
     </div>
   </section>
 </div>
@@ -808,9 +811,19 @@ $('#savePrefs').addEventListener('click', async () => {
 });
 
 /* ── 脱敏互助 + GitHub 中转站 ── */
+let consentMemo = null;
+function renderConsentHistory(list) {
+  const el = $('#consentHistory');
+  if (!el) return;
+  const recent = (list || []).slice(-3).reverse();
+  el.textContent = recent.length
+    ? '变更记录：' + recent.map((x) => `${x.state === 'granted' ? '同意' : x.state === 'declined' ? '拒绝' : '未表态'} ${String(x.at || '').slice(0, 16).replace('T', ' ')}`).join(' · ')
+    : '';
+}
 async function loadPrivacy() {
   const [c, g] = await Promise.all([api('consent'), api('github')]);
   if (c && c.ok) {
+    consentMemo = c.consent;
     $('#consentState').textContent = c.consent.text;
     $('#consentYes').classList.toggle('primary', c.consent.state !== 'granted');
     $('#consentNo').classList.toggle('ghost', c.consent.state === 'declined');
@@ -824,7 +837,13 @@ async function loadPrivacy() {
     $('#ghNote').textContent = g.github.configured
       ? `已配置上传令牌 · 代号 ${g.github.alias}`
       : `未配置令牌（可用手动提交）· 代号 ${g.github.alias}`;
+    if ($('#ghLast')) {
+      $('#ghLast').innerHTML = g.github.lastIssueUrl
+        ? `上次上报：${esc(String(g.github.lastUploadAt || '').slice(0, 16).replace('T', ' '))} · <a href="${esc(g.github.lastIssueUrl)}" target="_blank" rel="noreferrer">查看那条 Issue</a>`
+        : '';
+    }
   }
+  if (g && g.consentHistory) renderConsentHistory(g.consentHistory);
 }
 async function setConsent(state) {
   const r = await api('consent', {
@@ -834,8 +853,9 @@ async function setConsent(state) {
   });
   if (!r.ok) { toast(r.error || '保存失败'); return; }
   $('#consentState').textContent = r.consent.text;
+  if (r.consentHistory) renderConsentHistory(r.consentHistory);
   if ($('#heroConsent')) $('#heroConsent').textContent = '当前：' + r.consent.text;
-  toast(state === 'granted' ? '谢谢你愿意帮到其他同学' : '已记录：一条都不会上传');
+  toast(state === 'granted' ? '谢谢你愿意帮到其他同学' : '已记录：一条都不会上传，队列也已清空');
   load();
 }
 $('#consentYes').addEventListener('click', () => setConsent('granted'));
@@ -849,20 +869,49 @@ $('#ghSave').addEventListener('click', async () => {
     body: JSON.stringify({ repo, token }),
   });
   $('#ghNote').textContent = r.ok ? '已保存（令牌只存在本机）' : (r.error || '保存失败');
-  if (r.ok) $('#ghToken').value = '';
+  if (r.ok) { $('#ghToken').value = ''; toast('中转站已保存'); }
+});
+$('#ghVerify').addEventListener('click', async () => {
+  const repo = $('#ghRepo').value.trim();
+  const token = $('#ghToken').value.trim();
+  $('#ghNote').textContent = '正在检查…';
+  const r = await api('github/verify', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ repo, token }),
+  });
+  if (r && r.ok) {
+    $('#ghNote').textContent = `仓库可用：${r.repo}${r.private ? '（私有）' : '（公开）'}`;
+  } else {
+    $('#ghNote').textContent = '检查失败：' + ((r && (r.error || r.message)) || '未知错误');
+  }
 });
 $('#ghUpload').addEventListener('click', async () => {
   $('#ghNote').textContent = '正在上报…';
   const r = await api('github/upload', { method: 'POST' });
   if (r.ok) {
-    $('#ghNote').innerHTML = r.result && r.result.url
-      ? `已上报 ${r.result.count} 条：<a href="${esc(r.result.url)}" target="_blank" rel="noreferrer">在 GitHub 上查看</a>`
+    $('#ghNote').innerHTML = r.url
+      ? `已上报 ${r.count} 条：<a href="${esc(r.url)}" target="_blank" rel="noreferrer">在 GitHub 上查看</a>`
       : '已上报';
     toast('脱敏数据已上报');
+    loadPrivacy();
+  } else if (r.error === 'no-token' && r.url) {
+    $('#ghNote').innerHTML = `${esc(r.message || '需要手动提交')}<br><a href="${esc(r.url)}" target="_blank" rel="noreferrer">打开发起 Issue 页（内容已脱敏）</a>`;
+  } else if (r.error === 'cooldown') {
+    $('#ghNote').textContent = `${r.message}（${Math.ceil((r.retryAfterMs || 0) / 1000)} 秒后可再试；点「强制上报」立即重试）`;
+    if (confirm('刚上报过，仍要强制再报一次吗？')) {
+      const f = await api('github/upload', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ force: true }),
+      });
+      $('#ghNote').textContent = f.ok ? `已强制上报 ${f.count} 条` : (f.message || f.error || '上报失败');
+      if (f.ok) loadPrivacy();
+    }
   } else {
-    $('#ghNote').innerHTML = r.result && r.result.url
-      ? `${esc(r.message || '需要手动提交')}<br><a href="${esc(r.result.url)}" target="_blank" rel="noreferrer">打开发起 Issue 页（内容已脱敏）</a>`
-      : (r.error === 'declined' ? '你选择了不上传，按红线不会上传。' : (r.message || r.error || '上报失败'));
+    $('#ghNote').textContent = r.error === 'consent-required'
+      ? '你还没有同意脱敏共享，按红线不会上传。'
+      : (r.message || r.error || '上报失败');
   }
 });
 
