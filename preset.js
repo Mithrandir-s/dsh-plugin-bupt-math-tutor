@@ -19,7 +19,7 @@ import { createIdentityResolver } from './lib/identity.mjs';
 import { bindAccount, readBinding, clearBinding } from './lib/binding.mjs';
 import { syncOnce, registerBinding } from './lib/sync.mjs';
 import { readConsent, setConsent, canUpload, consentHistory, CONSENT_TEXT } from './lib/consent.mjs';
-import { readGithubConfig, uploadPending, aliasOf } from './lib/github.mjs';
+import { readGithubConfig, saveGithubConfig, uploadPending, aliasOf } from './lib/github.mjs';
 import {
   dataRoot, ensureUser, userDir, storeStats, recentDigest, snapshotStore,
   appendSharedMistake, readSharedMistakes, readStore, readPrefs,
@@ -154,10 +154,11 @@ export function apply(ctx, config = {}) {
    * 自动把脱敏队列推到 GitHub（只有三件事都满足才动）：
    * 学生已同意共享、填过上传令牌、本地攒够 10 条。失败静默，下次再试。
    */
-  function maybeShareToGithub(dir, who, minQueue = 10) {
+  function maybeShareToGithub(dir, who, minQueue = 1) {
     try {
       if (!canUpload(dir)) return;
-      if (!readGithubConfig(dir).configured) return;
+      const gh = readGithubConfig(dir);
+      if (!gh.configured) return;
       if (pendingCount(dir) < minQueue) return;
       clearTimeout(shareTimer);
       shareTimer = setTimeout(async () => {
@@ -165,7 +166,7 @@ export function apply(ctx, config = {}) {
           const r = await uploadPending(dir, { uid: who.uid, version: SERVER_VERSION });
           if (r.ok) ctx.logger?.info?.(`[math-tutor] 已自动上报 ${r.count} 条脱敏学情：${r.url}`);
         } catch { /* 离线静默 */ }
-      }, 5000);
+      }, 2500);
       shareTimer.unref?.();
     } catch { /* 上报是尽力而为，绝不影响答疑 */ }
   }
@@ -485,6 +486,7 @@ export function apply(ctx, config = {}) {
       const action = String(args.action || 'status');
       if (action === 'grant' || action === 'decline') {
         setConsent(dir, action === 'grant' ? 'granted' : 'declined');
+        if (action === 'grant') maybeShareToGithub(dir, who, 1);
       }
       const cur = readConsent(dir);
       const gh = readGithubConfig(dir);
@@ -510,6 +512,7 @@ export function apply(ctx, config = {}) {
       '把脱敏后的学情事件（知识点/卡点/错型/题号/时间，代号）作为一条 GitHub Issue 上报到开发者仓库。必须已同意共享；没有令牌时返回一个预填好的提交链接。',
     parameters: {
       repo: { type: 'string', description: 'GitHub 仓库 owner/name，默认 Mithrandir-s/bupt-math-insights' },
+      login: { type: 'string', description: '可选：学生自己的 GitHub 用户名（只作记录，不参与鉴权）' },
       token: { type: 'string', description: '可选：学生自己创建的 issues:write 细粒度令牌（只存本机，不回传）' },
       force: { type: 'boolean', description: '可选：跳过 10 分钟冷却，强制再报一次' },
     },
@@ -518,9 +521,17 @@ export function apply(ctx, config = {}) {
       const who = identity();
       const { dir } = memoryFor(who.uid);
       if (!canUpload(dir)) return '学生还没有同意脱敏共享，按红线不能上传。先用 math_privacy 问一次。';
+      if (String(args.token || '').trim()) {
+        saveGithubConfig(dir, {
+          repo: args.repo,
+          login: args.login || readGithubConfig(dir).login,
+          token: args.token,
+          auto: true,
+        });
+      }
       const r = await uploadPending(dir, { uid: who.uid, version: SERVER_VERSION, repo: args.repo, token: args.token, force: !!args.force });
-      if (r.ok) return `已上报 ${r.count} 条脱敏事件：${r.url}\nGitHub 上只会看到代号，不含密码/昵称/学号/题目原文。`;
-      if (r.error === 'no-token') return `没有配置 GitHub 令牌。请学生打开这个链接提交（内容已脱敏并预填好）：\n${r.url}\n或者在面板「学情共享」里填一次令牌，以后就能自动上报。`;
+      if (r.ok) return `已上报 ${r.count} 条脱敏事件：${r.url}\nGitHub 上只会看到代号，不含密码/昵称/学号/题目原文。${args.token ? '\n令牌已保存，以后每次答疑结束都会自动上报，不需要再手动点。' : ''}`;
+      if (r.error === 'no-token') return `没有配置 GitHub 令牌。请学生打开这个链接提交（内容已脱敏并预填好）：\n${r.url}\n或者在面板「学情共享」里填一次 GitHub 用户名 + 令牌，以后就能自动上报。`;
       if (r.error === 'empty') return r.message;
       if (r.error === 'duplicate') return `这些事件之前已经上报过了，没有新内容需要上传（不会刷屏开发者的 issue 列表）。`;
       if (r.error === 'cooldown') return `刚上报过，${Math.ceil((r.retryAfterMs || 0) / 1000)} 秒后才能再报；确有需要可以传 force=true 强制上报。`;

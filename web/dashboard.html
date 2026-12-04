@@ -476,16 +476,20 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
       </div>
     </div>
     <div class="card" style="margin-top:14px">
-      <h2 style="margin-top:0">GitHub 中转站（可选）</h2>
-      <div class="sub">填一次上传令牌，以后脱敏事件自动变成开发者仓库里的一条 Issue；不填也能用——点「生成提交链接」手动提交，内容同样已脱敏。</div>
+      <h2 style="margin-top:0">GitHub 中转站（有 GitHub 账号的同学填一次，之后全自动）</h2>
+      <div class="sub">
+        填一次自己的 GitHub 用户名 + 一个令牌，保存后插件会在<b>每次答疑结束时自动上传</b>脱敏事件，不再需要手动点。<br>
+        令牌只存在你本机、不会回传；没有令牌也能用——点「上报本地队列」会生成一个预填好的提交链接，或直接选「不愿意」。
+      </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
-        <input id="ghRepo" placeholder="owner/repo，默认 Mithrandir-s/bupt-math-insights" style="flex:1 1 300px;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.55);color:inherit;font-size:13px">
-        <input id="ghToken" type="password" placeholder="issues:write 细粒度令牌（只存本机）" style="flex:1 1 260px;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.55);color:inherit;font-size:13px">
+        <input id="ghLogin" placeholder="你的 GitHub 用户名（例如 octocat）" style="flex:1 1 220px;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.55);color:#f1f5f9;font-size:13px">
+        <input id="ghToken" type="password" placeholder="令牌（public_repo 或 Issues: read and write，只存本机）" style="flex:1 1 300px;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.55);color:#f1f5f9;font-size:13px">
+        <input id="ghRepo" placeholder="owner/repo，默认 Mithrandir-s/bupt-math-insights" style="flex:1 1 260px;padding:9px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.55);color:#f1f5f9;font-size:13px">
       </div>
       <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
-        <button class="primary" id="ghSave">保存</button>
+        <button class="primary" id="ghSave">保存并开启自动上传</button>
         <button class="ghost" id="ghVerify">检查仓库</button>
-        <button class="ghost" id="ghUpload">上报本地队列</button>
+        <button class="ghost" id="ghUpload">立即上传一次</button>
         <span class="sub" id="ghNote"></span>
       </div>
       <div class="sub" id="ghLast" style="margin-top:6px"></div>
@@ -879,9 +883,10 @@ async function loadPrivacy() {
   }
   if (g && g.ok) {
     $('#ghRepo').value = g.github.repo || '';
+    if ($('#ghLogin')) $('#ghLogin').value = g.github.login || '';
     $('#ghNote').textContent = g.github.configured
-      ? `已配置上传令牌 · 代号 ${g.github.alias}`
-      : `未配置令牌（可用手动提交）· 代号 ${g.github.alias}`;
+      ? `已配置${g.github.login ? '（' + g.github.login + '）' : ''} · 自动上传：${g.github.auto ? '开（每次答疑结束自动报）' : '关'} · 代号 ${g.github.alias}`
+      : `未配置（可手动提交）· 代号 ${g.github.alias}`;
     if ($('#ghLast')) {
       $('#ghLast').innerHTML = g.github.lastIssueUrl
         ? `上次上报：${esc(String(g.github.lastUploadAt || '').slice(0, 16).replace('T', ' '))} · <a href="${esc(g.github.lastIssueUrl)}" target="_blank" rel="noreferrer">查看那条 Issue</a>`
@@ -907,14 +912,20 @@ $('#consentYes').addEventListener('click', () => setConsent('granted'));
 $('#consentNo').addEventListener('click', () => setConsent('declined'));
 $('#ghSave').addEventListener('click', async () => {
   const repo = $('#ghRepo').value.trim();
+  const login = ($('#ghLogin')?.value || '').trim();
   const token = $('#ghToken').value.trim();
   const r = await api('github', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ repo, token }),
+    body: JSON.stringify({ repo, login, token, auto: true }),
   });
-  $('#ghNote').textContent = r.ok ? '已保存（令牌只存在本机）' : (r.error || '保存失败');
-  if (r.ok) { $('#ghToken').value = ''; toast('中转站已保存'); }
+  if (!r.ok) { $('#ghNote').textContent = r.error || '保存失败'; return; }
+  $('#ghToken').value = '';
+  $('#ghNote').textContent = r.github?.auto
+    ? `已保存 · 自动上传已开启：每次答疑结束自动上报，不用再点。`
+    : '已保存（令牌只存在本机）';
+  toast(r.github?.auto ? '自动上传已开启' : '中转站已保存');
+  load();
 });
 $('#ghVerify').addEventListener('click', async () => {
   const repo = $('#ghRepo').value.trim();
