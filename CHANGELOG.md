@@ -1,5 +1,14 @@
 # 更新日志（Changelog）
 
+## [3.6.0] - 2026-12-04
+
+### 出题来源优先级 + 每轮硬配额 + 联网题入库
+
+- 规则 `docs/rules.md` 重写来源顺序：本地题库检索 → **课后习题（各种教材）** → 近 10 年测试题（学校/竞赛/考研）→ 外部联网题。
+- 每轮硬配额：至少 1 道课后习题（教材+章+节+习题号，找不到要明说）、至少 1 道联网外部题（每轮都要联网一次）。
+- 新增工具 `math_collect_question({stem, point, source_title, source_url, no, variant, answer})`：把联网检索到的新题写进 `<数据根>/shared/bank-extra.json`（升级不覆盖、去重、id 为 EXT-xxxx），随后 `math_sources`/`math_search_bank` 自动命中。
+- `citation` 支持 `EXT-xxxx`（`【外部题库 2026 年｜来源 第 N 题·原题｜EXT-0001】`），`math_verify_citations` 同步认这个编号。
+
 ## [3.5.5] - 2026-12-04
 
 ### 出处写到「哪本书 / 哪份卷」
