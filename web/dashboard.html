@@ -442,7 +442,7 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
         <li><b>插件详情页</b>：插件 → 已安装 → 点「北邮数学答疑」卡片，面板直接嵌在详情页里。</li>
         <li><b>设置页</b>：设置 → 左侧「北邮数学答疑」。</li>
       </ul>
-      <div class="sub" style="margin-top:8px">六个页签：<b>概览</b>（题库、答疑数、掌握度、错题、学伴错因）· <b>学习足迹</b>（问过的考点与频率、最近问题）· <b>每日训练</b>（薄弱点抽 3 题）· <b>错题本</b> · <b>更新日志</b>（版本卡，可一键更新）· <b>个性设置</b>（前后缀、脱敏共享、GitHub 中转站）。</div>
+      <div class="sub" style="margin-top:8px">六个页签：<b>概览</b>（题库、答疑数、错题、学伴错因）· <b>学习足迹</b>（问过的考点与频率、最近问题）· <b>每日训练</b>（薄弱点抽 3 题）· <b>错题本</b> · <b>更新日志</b>（版本卡，可一键更新）· <b>个性设置</b>（前后缀、脱敏共享、GitHub 中转站）。</div>
     </div>
     <div class="card" style="margin-top:14px">
       <h2 style="margin-top:0">个性设置：你的前缀与后缀</h2>
@@ -536,7 +536,6 @@ function renderStats(s) {
   $('#stats').innerHTML = [
     statCard('题库总量', s.bank.total, ' 题', `${s.bank.subjects} 个科目 · 含考研与竞赛真题`, 'blue'),
     statCard('你的答疑', s.stats.records, ' 次', `近 14 天 ${active14} 次 · 出题 ${s.stats.problems} 道`, 'green'),
-    statCard('平均掌握度', s.mastery.avg, '%', `${s.mastery.count} 个考点有记录`, 'violet'),
     statCard('错题本', s.stats.mistakes, ' 条', `最近一次：${s.stats.lastAt ? s.stats.lastAt.slice(0, 10) : '还没有'}`, 'amber'),
     statCard('学伴共性错因', s.sharedTotal, ' 条', '匿名共享，只含错法不含身份', 'dim'),
     statCard('学情共享', s.share.consent ? '开' : '关', '', shareTxt + (s.share.pending ? ` · 待上传 ${s.share.pending} 条` : ''), s.share.consent ? 'green' : 'dim'),

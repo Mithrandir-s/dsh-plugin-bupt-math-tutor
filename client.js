@@ -411,7 +411,6 @@ window.__ModuleLoader__.load({
         h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
           cell(totals.asks || 0, t("sRecords"), C.accent),
           cell(totals.points || 0, t("sPoints"), C.green),
-          cell((mastery.avg || 0) + "%", t("sMastery"), C.green),
           cell(totals.mistakes || 0, t("sMistakes"), C.red)
         ),
         weak.length ? h("div", { style: { marginTop: "10px" } },
@@ -423,11 +422,12 @@ window.__ModuleLoader__.load({
           topPoints.map(function (p) { return row(p.name, p.asks + " 次 · 错 " + (p.mistakes || 0), p.name); })
         ) : null,
         h("div", { style: { marginTop: "10px" } },
-          text({ fontSize: "12px", fontWeight: 700, color: C.text }, t("recent")),
+          text({ fontSize: "12px", fontWeight: 700, color: C.text }, t("asked")),
           recent.length
             ? h("div", { style: { display: "flex", flexDirection: "column", gap: "4px" } }, recent.map(function (r, i) {
-                var topic = String(r.topic || r.kp || "").slice(0, 46);
-                return row((r.ts ? String(r.ts).slice(0, 10) + " · " : "") + (topic || "答疑记录"), r.kp ? "" : "", i);
+                var q = String(r.question || r.topic || "").replace(/\s+/g, " ").slice(0, 60);
+                var at = r.ts ? String(r.ts).slice(5, 10) : "";
+                return row((at ? at + " · " : "") + (q || "提问记录"), "", i);
               }))
             : text(hint, t("none"))
         ),
