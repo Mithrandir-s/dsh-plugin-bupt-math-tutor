@@ -32,7 +32,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "fbd3520a838a0e388dd0e896b53795692d729efb"
+            "commit": "f570cef46150a70aabc43d252c889b4be99a6914"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
