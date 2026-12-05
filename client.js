@@ -23,18 +23,88 @@ window.__ModuleLoader__.load({
     var h = React.createElement;
     var useEffect = React.useEffect;
     var useState = React.useState;
+    var useRef = React.useRef;
+
+    /* ── 主题跟随 ────────────────────────────────────────────────
+       宿主有深色/浅色两套主题。这里的做法是读「实际渲染出来的背景色亮度」，
+       不依赖宿主内部字段，任何主题实现都能跟上；再用 MutationObserver 监听
+       html/body 的 class/style/data-theme 变化，主题一换就重渲染。
+       深色模式 → 浅字；浅色模式 → 深字。 */
+    function palette(light) {
+      return light
+        ? { text: "#0f172a", dim: "rgba(15,23,42,.72)", soft: "rgba(15,23,42,.55)",
+            green: "#047857", amber: "#b45309", red: "#b91c1c", blue: "#1d4ed8",
+            accent: "#1d4ed8", bg: "rgba(255,255,255,.78)", border: "rgba(15,23,42,.16)",
+            btnText: "#ffffff", codeBg: "rgba(15,23,42,.06)" }
+        : { text: "#e8eef7", dim: "rgba(226,232,240,.66)", soft: "rgba(226,232,240,.45)",
+            green: "#86efac", amber: "#fbbf24", red: "#fca5a5", blue: "#93c5fd",
+            accent: "#93c5fd", bg: "rgba(15,23,42,.6)", border: "rgba(148,163,184,.25)",
+            btnText: "#ffffff", codeBg: "rgba(255,255,255,.06)" };
+    }
+    function cssColorToRGB(value) {
+      var m = String(value || "").match(/rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s\/]+([\d.]+))?\)/i);
+      if (!m) return null;
+      var a = m[4] === undefined ? 1 : parseFloat(m[4]);
+      return { r: parseFloat(m[1]), g: parseFloat(m[2]), b: parseFloat(m[3]), a: a };
+    }
+    function detectLightMode() {
+      try {
+        var node = document.body || document.documentElement;
+        while (node) {
+          var rgb = cssColorToRGB(getComputedStyle(node).backgroundColor);
+          if (rgb && rgb.a >= 0.5) {
+            var lum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+            return lum > 0.55;
+          }
+          node = node.parentElement;
+        }
+        var attr = ((document.documentElement.getAttribute("data-theme") || "") + " " +
+          (document.body ? document.body.getAttribute("data-theme") || "" : "")).toLowerCase();
+        if (attr.indexOf("light") >= 0) return true;
+        if (attr.indexOf("dark") >= 0) return false;
+        var mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)");
+        if (mq) return !!mq.matches;
+      } catch (e) { /* 忽略 */ }
+      return false;
+    }
+    var lightMode = detectLightMode();
+    var C = palette(lightMode);
+    var themeSubs = [];
+    var themeObserver = null;
+    function applyTheme() {
+      var next = detectLightMode();
+      if (next === lightMode) return;
+      lightMode = next;
+      C = palette(next);
+      themeSubs.slice().forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
+    }
+    function ensureThemeWatcher() {
+      if (themeObserver || typeof MutationObserver === "undefined") return;
+      try {
+        themeObserver = new MutationObserver(applyTheme);
+        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+        if (document.body) themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+        var mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)");
+        if (mq && mq.addEventListener) mq.addEventListener("change", applyTheme);
+      } catch (e) { /* ignore */ }
+    }
+    function useTheme() {
+      var st = useState(0);
+      useEffect(function () {
+        ensureThemeWatcher();
+        var fn = function () { st[1](function (n) { return n + 1; }); };
+        themeSubs.push(fn);
+        return function () {
+          var i = themeSubs.indexOf(fn);
+          if (i >= 0) themeSubs.splice(i, 1);
+        };
+      }, []);
+      return lightMode;
+    }
+
     var PREFIX = "/__bupt-math/";
     var NS = "bupt-math";
 
-    var C = {
-      text: "#e8eef7",
-      dim: "rgba(226,232,240,.66)",
-      soft: "rgba(226,232,240,.45)",
-      green: "#86efac",
-      amber: "#fbbf24",
-      red: "#fca5a5",
-      blue: "#93c5fd",
-    };
 
     var COPY = {
       zh: {
@@ -424,7 +494,7 @@ window.__ModuleLoader__.load({
         ),
         notice ? text({ fontSize: "11.5px", color: C.soft, marginBottom: "8px", lineHeight: 1.5 }, notice) : null,
         shown ? text({ fontSize: "11px", color: C.accent, background: "rgba(15,23,42,.6)", border: "1px solid rgba(148,163,184,.25)", borderRadius: "8px", padding: "6px 8px", marginBottom: "10px", wordBreak: "break-all", userSelect: "text" }, shown) : null,
-        s.error ? text({ color: "#fca5a5", fontSize: "12px", marginBottom: "8px", lineHeight: 1.5 }, "读取失败：" + s.error) : null,
+        s.error ? text({ color: C.red, fontSize: "12px", marginBottom: "8px", lineHeight: 1.5 }, "读取失败：" + s.error) : null,
         bound ? null : text({ fontSize: "12.5px", color: C.amber, marginBottom: "8px" }, "先在上面的卡片里建立档案，这里才会有数据。"),
         bound && !totals.asks
           ? text({ fontSize: "12.5px", color: C.amber, marginTop: "8px", marginBottom: "4px", lineHeight: 1.55 }, "这个档案还是新的：先问一道数学题，答疑结束会自动记一条，次数、考点和错题就会出现在这里。")
@@ -465,6 +535,7 @@ window.__ModuleLoader__.load({
       var t = typeof ctx.locale.bind === "function" ? ctx.locale.bind(NS) : function (key) { return COPY.zh[key]; };
 
       function panel() {
+        useTheme();
         var st = useState(0);
         var tick = st[1];
         return h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", padding: "12px", boxSizing: "border-box" } },

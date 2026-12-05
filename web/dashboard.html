@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>北邮数学答疑 · 学习档案</title>
+<script>
+/* 先定主题再渲染，避免深浅色闪一下 */
+(function () {
+  try {
+    var q = new URLSearchParams(location.search).get('theme');
+    if (q === 'light' || q === 'dark') document.documentElement.dataset.theme = q;
+  } catch (e) { /* ignore */ }
+})();
+</script>
 <style>
 /* 北邮数学答疑 · 学习档案 —— 视觉层
    目标：深色仪表盘质感，对齐 billion-context 的信息密度与留白。
@@ -369,6 +378,15 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
       <h2>最近生成的图 <span class="sub" id="figNote" style="font-weight:400"></span></h2>
       <div class="sub" style="margin-bottom:10px">老师讲概念时画的示意图都会自动存进你的档案。图上文字就是课堂板书，点开可看大图。</div>
       <div id="figures" class="figgrid"></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>题库与知识库覆盖范围</h2>
+      <div class="sub" style="line-height:1.9">
+        真题 <b>6258</b> 道：北邮期末/期中 2998、考研数学一/二/三 2056、华东师大期末 835、西安交大（工科数学分析/高数下/线代）369。
+        竞赛 <b>359</b> 道：第 11–17 届全国大学生数学竞赛初赛（数学 A/B、非数学 A/B）。
+        教材与讲义 <b>37</b> 本：10 本教材/习题册 + 27 本西交复习资料。
+      </div>
+      <div class="sub" style="margin-top:8px">还在补：离散数学、概率论与数理统计、人工智能的数学方法三本教材；几份扫描版真题卷（需 OCR）。以后每次更新都会继续加题、加书。</div>
     </div>
     <div class="cols">
       <div class="card">
