@@ -69,6 +69,7 @@ window.__ModuleLoader__.load({
     }
     var lightMode = detectLightMode();
     var C = palette(lightMode);
+    buildStyles();
     var themeSubs = [];
     var themeObserver = null;
     function applyTheme() {
@@ -76,6 +77,7 @@ window.__ModuleLoader__.load({
       if (next === lightMode) return;
       lightMode = next;
       C = palette(next);
+      buildStyles();
       themeSubs.slice().forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
     }
     function ensureThemeWatcher() {
@@ -92,6 +94,7 @@ window.__ModuleLoader__.load({
       var st = useState(0);
       useEffect(function () {
         ensureThemeWatcher();
+        setTimeout(applyTheme, 400);
         var fn = function () { st[1](function (n) { return n + 1; }); };
         themeSubs.push(fn);
         return function () {
@@ -238,70 +241,75 @@ window.__ModuleLoader__.load({
       });
     }
 
-    var card = {
-      border: "1px solid rgba(96,165,250,.32)",
-      background: "linear-gradient(180deg, rgba(37,99,235,.12), rgba(15,23,42,.22))",
-      borderRadius: "14px",
-      padding: "14px 16px",
-      display: "flex",
-      flexDirection: "column",
-      gap: "10px",
-      color: C.text,
-      fontSize: "13px",
-      fontFamily: "inherit",
-    };
-    var title = { fontSize: "14px", fontWeight: 700, color: C.text };
-    var hint = { fontSize: "11.5px", lineHeight: 1.7, color: C.dim };
-    var label = { fontSize: "12.5px", fontWeight: 700, color: C.text, marginTop: "2px" };
-    var input = {
-      width: "100%",
-      boxSizing: "border-box",
-      padding: "9px 12px",
-      borderRadius: "10px",
-      border: "1px solid rgba(148,163,184,.35)",
-      background: "rgba(15,23,42,.6)",
-      color: C.text,
-      fontSize: "13px",
-      outline: "none",
-      WebkitTextFillColor: C.text,
-    };
-    var chip = {
-      display: "inline-block",
-      padding: "7px 12px",
-      borderRadius: "10px",
-      border: "1px solid rgba(148,163,184,.45)",
-      background: "rgba(15,23,42,.55)",
-      color: C.text,
-      fontSize: "12.5px",
-      cursor: "pointer",
-      userSelect: "none",
-    };
-    var chipOn = Object.assign({}, chip, {
-      border: "1px solid rgba(96,165,250,.9)",
-      background: "rgba(37,99,235,.38)",
-      fontWeight: 700,
-      color: "#fff",
-    });
-    var primary = {
-      display: "inline-block",
-      padding: "9px 18px",
-      borderRadius: "10px",
-      background: "linear-gradient(180deg,#3b82f6,#2563eb)",
-      color: "#fff",
-      fontSize: "13px",
-      fontWeight: 600,
-      cursor: "pointer",
-      userSelect: "none",
-      alignSelf: "flex-start",
-    };
-    var ghostLink = {
-      display: "inline-block",
-      color: C.blue,
-      fontSize: "12.5px",
-      cursor: "pointer",
-      textDecoration: "underline",
-      userSelect: "none",
-    };
+    var card, title, hint, label, input, chip, chipOn, primary, ghostLink;
+    function buildStyles() {
+      var light = lightMode;
+      card = {
+        border: light ? "1px solid rgba(15,23,42,.12)" : "1px solid rgba(96,165,250,.32)",
+        background: light ? "#ffffff" : "linear-gradient(180deg, rgba(37,99,235,.14), rgba(15,23,42,.55))",
+        borderRadius: "14px",
+        padding: "14px 16px",
+        display: "flex",
+        flexDirection: "column",
+        gap: "10px",
+        color: C.text,
+        fontSize: "13px",
+        fontFamily: "inherit",
+        boxShadow: light ? "0 1px 3px rgba(15,23,42,.08)" : "none",
+      };
+      title = { fontSize: "14px", fontWeight: 700, color: C.text };
+      hint = { fontSize: "11.5px", lineHeight: 1.7, color: C.dim };
+      label = { fontSize: "12.5px", fontWeight: 700, color: C.text, marginTop: "2px" };
+      input = {
+        width: "100%",
+        boxSizing: "border-box",
+        padding: "9px 12px",
+        borderRadius: "10px",
+        border: light ? "1px solid rgba(15,23,42,.22)" : "1px solid rgba(148,163,184,.35)",
+        background: light ? "#ffffff" : "rgba(15,23,42,.6)",
+        color: C.text,
+        fontSize: "13px",
+        outline: "none",
+        WebkitTextFillColor: C.text,
+      };
+      chip = {
+        display: "inline-block",
+        padding: "7px 12px",
+        borderRadius: "10px",
+        border: light ? "1px solid rgba(15,23,42,.22)" : "1px solid rgba(148,163,184,.45)",
+        background: light ? "rgba(15,23,42,.05)" : "rgba(15,23,42,.55)",
+        color: C.text,
+        fontSize: "12.5px",
+        cursor: "pointer",
+        userSelect: "none",
+      };
+      chipOn = Object.assign({}, chip, {
+        border: "1px solid " + C.blue,
+        background: light ? "#1d4ed8" : "rgba(37,99,235,.38)",
+        fontWeight: 700,
+        color: "#ffffff",
+      });
+      primary = {
+        display: "inline-block",
+        padding: "9px 18px",
+        borderRadius: "10px",
+        background: "linear-gradient(180deg,#3b82f6,#2563eb)",
+        color: "#ffffff",
+        fontSize: "13px",
+        fontWeight: 600,
+        cursor: "pointer",
+        userSelect: "none",
+        alignSelf: "flex-start",
+      };
+      ghostLink = {
+        display: "inline-block",
+        color: C.blue,
+        fontSize: "12.5px",
+        cursor: "pointer",
+        textDecoration: "underline",
+        userSelect: "none",
+      };
+    }
 
     function text(style, content) {
       return h("div", { style: style }, content);
