@@ -461,6 +461,8 @@ tbody tr:hover td{background:rgba(255,255,255,.018)}
         </div>
         <div class="verlist" id="verList" hidden></div>
         <div class="versub" id="verNote" style="padding:4px 2px"></div>
+<div style="display:flex;gap:8px;align-items:center;margin:8px 0"><button class="ghost" id="netBtn">网络检测</button><span class="versub" id="netNote"></span></div>
+<div id="netList" class="versub" style="line-height:1.9"></div>
         <div class="versrc" id="verSrc"></div>
       </div>
       <h2>更新日志 · 每次都告诉你更新了什么、题库加了多少题</h2>
@@ -1085,6 +1087,24 @@ function fmtDay(ts) {
   const p = (n) => String(n).padStart(2, '0');
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
 }
+function netCheck() {
+  const btn = document.getElementById('netBtn');
+  const list = document.getElementById('netList');
+  if (!btn || !list) return;
+  btn.textContent = '检测中…';
+  fetch(PREFIX + 'api/netcheck', { method: 'POST' })
+    .then((r) => r.json())
+    .then((d) => {
+      const rows = Array.isArray(d.sources) ? d.sources : [];
+      list.innerHTML = rows.map((s) => {
+        const ok = s.ok ? '✔' : '✘';
+        const cls = s.ok ? 'color:#10b981' : 'color:#ef4444';
+        return '<div><span style="' + cls + '">' + ok + '</span> ' + esc(s.name) + ' · ' + s.ms + 'ms' + (s.latest ? ' · 索引版本 v' + esc(s.latest) : '') + (s.error ? ' · ' + esc(s.error) : '') + '</div>';
+      }).join('') + '<div style="margin-top:6px;color:var(--dim)">GitHub 两个源 ✘ 而 jsDelivr ✔ → 学生端直接用 jsDelivr 索引源；dsh-market 更新超时可在其设置里把 connectionTimeoutMs 调到 20000 以上。</div>';
+    })
+    .catch((e) => { list.textContent = '检测失败：' + String((e && e.message) || e); })
+    .finally(() => { btn.textContent = '网络检测'; });
+}
 function renderVersion(v) {
   const icon = $('#verIcon'), title = $('#verTitle'), sub = $('#verSub');
   const list = $('#verList'), src = $('#verSrc');
@@ -1297,6 +1317,7 @@ $('#verFold').addEventListener('click', function () {
   this.textContent = open ? '收起 ˄' : '展开 ˅';
 });
 $('#verCheck').addEventListener('click', checkVersion);
+const netBtn = document.getElementById('netBtn'); if (netBtn) netBtn.onclick = netCheck;
 loadVersion().then(autoCheck);
 setInterval(function () { if (!document.hidden) marketSync(); }, 10 * 60 * 1000);
 </script>
