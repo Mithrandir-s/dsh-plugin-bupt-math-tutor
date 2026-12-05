@@ -33,6 +33,7 @@ import {
 import { peerStatsPath, loadPeerInsights, remindersFor, topErrors, peerHeadline } from './lib/insights.mjs';
 import { todayKey, stripAnswer, dailyQuestions, countDailyDone, loadBank } from './lib/daily.mjs';
 import { searchKnowledge, knowledgeStats, listBooks } from './lib/knowledge.mjs';
+import { checkUpdate, readNotice, noticeLine } from './lib/updates.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PREFIX = 'math_';
@@ -793,6 +794,9 @@ export function applyInner(ctx, config = {}) {
 
   /* --------------------------------------------------------- 开局身份与记忆提醒 */
 
+  // 启动时静默查一次新版本（12 小时内不重复联网；失败不影响答疑）
+  try { void checkUpdate(root).catch(() => {}); } catch { /* 忽略 */ }
+
   try {
     ctx.systemPrompt.context({
       name: 'bupt-math-tutor-identity',
@@ -839,6 +843,7 @@ export function applyInner(ctx, config = {}) {
           `已恢复：${stats.records} 次答疑、${stats.mistakes} 条错题、${stats.students} 份学生档案；最近一次：${last}。`,
           ...prefLines,
           peerLine,
+          noticeLine(readNotice(root)),
           consentState.state === 'unasked'
             ? '本轮还有一件「红线」事项：学生还没表态是否愿意把脱敏后的数据分享给其他同学。在回答第一个数学问题之前问一次，并且必须先讲明：**这个功能目前还没有上线推广，无论他选「愿意」还是「不愿意」，现在都不会上传、也不会产生任何共享记录**；选「不愿意」即可，等功能真正上线会再单独提示。然后再补三句背景（传什么：课程/知识点/卡点/错型/题号/时间 + 代号，本地自动剔除姓名、密码、学号、题目与对话原文；传到哪：发布者公开 GitHub 仓库，脱敏后任何人可见；能不能反悔：随时点「不愿意」会立刻清空待上传队列）。讲完按回答调用 math_privacy（grant/decline）；学生拒绝就永不再问、也永不上传。'
             : consentState.state === 'declined'

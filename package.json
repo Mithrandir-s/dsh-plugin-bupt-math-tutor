@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-bupt-math-tutor",
-  "version": "3.13.0",
+  "version": "3.13.1",
   "description": "两个别处没有的能力：①「昵称 + 密码」认人——换电脑、换账号、开新对话都接回同一份学习档案；②脱敏互助——同意后只把课程/知识点/卡点交给开发者，GitHub 上只有代号（不愿分享就一条不传）。内置 5874 道真题，每轮至少 3 道题。",
   "type": "module",
   "license": "MIT",
