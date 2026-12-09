@@ -7,7 +7,7 @@
 
 ## 在线题库速查（网页版）
 
-https://bupt-math-agent.app.workbuddy.host/?sharecode=45RKJNLRQH
+https://bupt-nb-mathagent.us.ci
 
 部分题目只收录题干或简要答案，需要完整详解请回到对话里提问（需填自己的 API）；网站后续会更新新题。
 

@@ -534,7 +534,7 @@ window.__ModuleLoader__.load({
         text({ fontSize: "11.5px", color: consent.state === "granted" ? C.green : C.soft }, consent.state === "granted" ? t("shareOn") : t("shareOff")),
         h("div", { style: { fontSize: "11.5px", marginTop: "6px", color: C.soft, lineHeight: "1.7", wordBreak: "break-all" } },
           "在线题库速查（部分题缺答案，详解仍需在对话里问）：",
-          h("a", { href: "https://bupt-math-agent.app.workbuddy.host/?sharecode=45RKJNLRQH", target: "_blank", rel: "noreferrer", style: { color: C.accent } }, "打开题库页面"))
+          h("a", { href: "https://bupt-nb-mathagent.us.ci", target: "_blank", rel: "noreferrer", style: { color: C.accent } }, "打开题库页面"))
       );
     }
 
