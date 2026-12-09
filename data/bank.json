@@ -31659,7 +31659,7 @@
   "recent": true,
   "point": "综合",
   "kind": "question",
-  "stem": "6.6"
+  "stem": "$F ( 1 , n - 1 )$"
  },
  {
   "id": "BUPT-1760",
@@ -31695,7 +31695,7 @@
   "recent": true,
   "point": "综合",
   "kind": "question",
-  "stem": "8.\n2\n1 1"
+  "stem": "$\\frac { 1 } { 2 0 } , \\frac { 1 } { 1 0 0 } , 2$"
  },
  {
   "id": "BUPT-1762",
@@ -31839,7 +31839,7 @@
   "recent": true,
   "point": "综合",
   "kind": "question",
-  "stem": "七、不正常"
+  "stem": "$\\left[ \\overline { { X } } - z _ { \\alpha / 2 } \\frac { \\sigma } { \\sqrt { n } } , \\overline { { X } } + z _ { \\alpha / 2 } \\frac { \\sigma } { \\sqrt { n } } \\right]$ $$ \\text {二、} A = \\frac {1}{\\pi}, P \\left\\{- \\frac {1}{2} < X < \\frac {1}{2} \\right\\} = \\frac {1}{3}, F (x) = \\left\\{ \\begin{array}{l l} 0, & x < - 1 \\\\ \\frac {1}{2} + \\frac {1}{\\pi} \\arcsin x, & - 1 \\leq x < 1 \\\\ 1, & x \\geq 1 \\end{array} \\right. $$ 三、(1) 联合概率密度为 $f ( x , y ) = \\left\\{ { \\begin{array} { l } { 2 } \\\\ { \\overline { { 9 } } } \\end{array} } , ( x , y ) \\in G \\right.$ (2) �和�的边缘概率密度分别为 $f _ { X } ( x ) = \\left\\{ { \\begin{array} { l } { { \\frac { 2 } { 9 } } ( - x ^ { 2 } + x + 2 ) , - 1 \\leq x \\leq 2 } \\\\ { 0 , \\qquad { \\mathrm { ~ } } \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad "
  },
  {
   "id": "BUPT-1770",
@@ -41829,7 +41829,7 @@
   "recent": false,
   "point": "综合",
   "kind": "question",
-  "stem": "6.\n4"
+  "stem": "$\\mu ( \\mu ^ { 2 } + \\sigma ^ { 2 } )$"
  },
  {
   "id": "BUPT-2325",
@@ -41847,7 +41847,7 @@
   "recent": false,
   "point": "综合",
   "kind": "question",
-  "stem": "7.6"
+  "stem": "${ \\frac { 1 } { \\sqrt { 2 \\pi ( 1 + t ^ { 2 } ) } } } \\exp \\left( - { \\frac { x ^ { 2 } } { 2 ( 1 + t ^ { 2 } ) } } \\right)$"
  },
  {
   "id": "BUPT-2326",
@@ -41865,7 +41865,7 @@
   "recent": false,
   "point": "综合",
   "kind": "question",
-  "stem": "8.0.4"
+  "stem": "$\\frac { \\sqrt { 2 } } { 2 }$"
  },
  {
   "id": "BUPT-2327",
@@ -41901,7 +41901,7 @@
   "recent": false,
   "point": "综合",
   "kind": "question",
-  "stem": "10.−1\n1 𝑥2"
+  "stem": "$2 \\lambda ^ { 2 } \\mathrm { e } ^ { - 3 \\lambda }$"
  },
  {
   "id": "BUPT-2329",
@@ -41937,7 +41937,7 @@
   "recent": false,
   "point": "综合",
   "kind": "question",
-  "stem": "12.\n2"
+  "stem": "$\\frac { 1 } { 2 } \\mathsf { e } ^ { - | \\tau | }$ $\\lneq$ (1) $P \\{ X = k \\} = { \\binom { 1 0 0 } { k } } 0 . 2 ^ { k } 0 . 8 ^ { 1 0 0 - k } \\left( k = 0 , 1 , \\cdots , 1 0 0 \\right)$ (2) $P \\{ 1 4 \\leq X \\leq 3 0 \\} = \\Phi ( 2 . 5 ) + \\Phi ( 1 . 5 ) - 1 \\approx 0 . 9 2 7$ 三、(1) $f _ { X } ( x ) = { \\{ \\begin{array} { l l } { \\mathrm { e } ^ { - x } , x > 0 } \\\\ { 0 , \\quad x \\leq 0 } \\end{array} , f _ { Y } ( y ) = { \\{ \\begin{array} { l l } { y \\mathrm { e } ^ { - y } , y > 0 } \\\\ { 0 , \\quad \\ y \\leq 0 } \\end{array} } }$ (2) 当 $x > 0$ 时， $f _ { Y \\mid X } ( y \\mid x ) = { \\left\\{ \\begin{array} { l l } { \\mathrm { e } ^ { x - y } , y > x } \\\\ { 0 , } \\end{array} \\right. } \\quad \\stackrel { \\mathrm { \\tiny ~ \\# ~ } } { \\mathrm { \\tiny ~ \\# ~ } } 4 ! \\mathrm { \\underline { { t } } } { \\m"
  },
  {
   "id": "BUPT-2331",
@@ -116062,5 +116062,95 @@
   "point": "综合",
   "kind": "question",
   "stem": "求常数项级数 ${ \\frac { 2 ^ { 2 } } { 3 } } + { \\frac { 1 } { 2 } } \\cdot { \\frac { 2 ^ { 3 } } { 3 ^ { 2 } } } + { \\frac { 1 } { 3 } } \\cdot { \\frac { 2 ^ { 4 } } { 3 ^ { 3 } } } + \\cdots + { \\frac { 1 } { n } } \\cdot { \\frac { 2 ^ { n + 1 } } { 3 ^ { n } } } + \\cdots$ 的和 七、（6 分）设函数 �(�, �)在区域 $( D ) : x ^ { 2 } + y ^ { 2 } \\leq 1$ 上有连续的二阶偏导数，且 �(�, �)在 (�)的边界上为 $0 , ~ f ( 0 , 0 ) = 1$ ，求极限 $$ \\lim _ {r \\rightarrow 0 ^ {+}} \\iint_ {r ^ {2} \\leq x ^ {2} + y ^ {2} \\leq 1} \\frac {x f _ {x} + y f _ {y}}{x ^ {2} + y ^ {2}} d x d y $$ ■ ©︎大邮数学集 ArtveFlinaInBupt/bump-archive"
+ },
+ {
+  "id": "BUPT-6449",
+  "subject": "高等代数（上）",
+  "key": "gaodaishang",
+  "tag": "高代上期中",
+  "years": "2024-2025",
+  "year": 2024,
+  "term": "一",
+  "paper": "24–25 学年秋季学期高等代数（上）期中考试",
+  "set": "",
+  "page": 0,
+  "no": "一、1",
+  "score": null,
+  "recent": false,
+  "point": "综合",
+  "kind": "question",
+  "stem": "设 $\\varepsilon _ { 1 } , \\varepsilon _ { 2 } , \\varepsilon _ { 3 }$ 是内积空间 � 的一个标准正交基， $\\alpha = \\varepsilon _ { 1 } - 3 \\varepsilon _ { 2 } - \\varepsilon _ { 3 } , \\ \\beta = \\varepsilon _ { 1 } + \\varepsilon _ { 2 }$ ，则 $\\alpha , \\beta$ 的内积$( \\alpha , \\beta ) =$"
+ },
+ {
+  "id": "BUPT-6450",
+  "subject": "高等代数（上）",
+  "key": "gaodaishang",
+  "tag": "高代上期中",
+  "years": "2024-2025",
+  "year": 2024,
+  "term": "一",
+  "paper": "24–25 学年秋季学期高等代数（上）期中考试",
+  "set": "",
+  "page": 0,
+  "no": "一、2",
+  "score": null,
+  "recent": false,
+  "point": "综合",
+  "kind": "question",
+  "stem": "Hermite 矩阵的特征值一定是实数 （填“对”或“错”）"
+ },
+ {
+  "id": "BUPT-6451",
+  "subject": "高等代数（上）",
+  "key": "gaodaishang",
+  "tag": "高代上期中",
+  "years": "2024-2025",
+  "year": 2024,
+  "term": "一",
+  "paper": "24–25 学年秋季学期高等代数（上）期中考试",
+  "set": "",
+  "page": 0,
+  "no": "一、3",
+  "score": null,
+  "recent": false,
+  "point": "综合",
+  "kind": "question",
+  "stem": "酉矩阵一定可以酉相似对角矩阵 （填“对”或“错”）原题如此，未作修改"
+ },
+ {
+  "id": "BUPT-6452",
+  "subject": "高等代数（上）",
+  "key": "gaodaishang",
+  "tag": "高代上期中",
+  "years": "2024-2025",
+  "year": 2024,
+  "term": "一",
+  "paper": "24–25 学年秋季学期高等代数（上）期中考试",
+  "set": "",
+  "page": 0,
+  "no": "一、4",
+  "score": null,
+  "recent": false,
+  "point": "综合",
+  "kind": "question",
+  "stem": "在 2 阶实矩阵构成的实线性空间 $\\mathbb { R } ^ { 2 \\times 2 }$ 上定义内积 $$ (A, B) = \\operatorname{tr} \\left(A ^ {\\top} B\\right), \\forall A, B \\in \\mathbb {R} ^ {2 \\times 2}, $$ 则基 $A _ { 1 } = { \\binom { 1 } { 0 } } , \\quad { \\stackrel { - 1 } { 0 } } , \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad \\quad$ 的度量矩阵（Gram 矩阵）为"
+ },
+ {
+  "id": "BUPT-6453",
+  "subject": "高等代数（上）",
+  "key": "gaodaishang",
+  "tag": "高代上期中",
+  "years": "2024-2025",
+  "year": 2024,
+  "term": "一",
+  "paper": "24–25 学年秋季学期高等代数（上）期中考试",
+  "set": "",
+  "page": 0,
+  "no": "一、5",
+  "score": null,
+  "recent": false,
+  "point": "综合",
+  "kind": "question",
+  "stem": "在 $\\mathbb { R } ^ { 2 \\times 2 }$ 上定义线性变换 $\\sigma ( X ) = { \\binom { 1 } { - 1 } } \\ { \\binom { 0 } { 2 } } X , X \\in \\mathbb { R } ^ { 2 \\times 2 }$ ，则 $\\sigma$ 在基 $E _ { 1 1 } , E _ { 1 2 } , E _ { 2 1 } , E _ { 2 2 }$ 下的矩阵为（其中 $E _ { i j }$ 表示第� 行第� 列为1，其余元素为0的 2 阶方阵）"
  }
 ]
