@@ -5,8 +5,8 @@
     "zh": "北邮数学答疑"
   },
   "description": {
-    "zh": "北邮数学答疑 agent 预设插件：5874 道真题、用户名+密码的跨设备记忆、每轮至少 3 道题、学习档案面板。",
-    "en": "BUPT Math Tutor agent preset: 5874 past-paper problems, cross-device memory keyed by username + password, at least 3 problems per reply, and a study-profile dashboard."
+    "zh": "两个别处没有的能力：①「昵称 + 密码」认人——换电脑、换账号、开新对话都接回同一份学习档案；②脱敏互助——同意后只把课程/知识点/卡点交给开发者，GitHub 上只有代号（不愿分享就一条不传）。内置 5664 道真题（20 个科目）+ 359 道竞赛题，37 本教材/讲义知识库，每题必带出处，每轮至少 3 道题。",
+    "en": "Two things most tutors lack: one profile that follows you across devices (nickname + password), and opt-in anonymized knowledge-point sharing. 5664 past-paper questions across 20 subjects + 359 competition problems, 37 textbooks/notes, at least 3 problems per reply, every problem cited."
   },
   "plugins": [
     {
@@ -16,8 +16,8 @@
         "zh": "北邮数学答疑"
       },
       "description": {
-        "zh": "两个别处没有的能力：①「昵称 + 密码」认人——换电脑、换账号、开新对话都接回同一份学习档案；②脱敏互助——同意后只把课程/知识点/卡点交给开发者，GitHub 上只有代号（不愿分享就一条不传）。内置 6766 道真题 + 359 道竞赛题，37 本教材/讲义知识库，每轮至少 3 道题。",
-        "en": "Two things most tutors lack: one profile that follows you across devices via nickname + password, and opt-in anonymized knowledge-point sharing (nothing leaves your machine unless you agree). 6766 past-paper questions + 359 competition problems, 37 textbooks/notes, at least 3 problems per answer."
+        "zh": "两个别处没有的能力：①「昵称 + 密码」认人——换电脑、换账号、开新对话都接回同一份学习档案；②脱敏互助——同意后只把课程/知识点/卡点交给开发者，GitHub 上只有代号（不愿分享就一条不传）。内置 5664 道真题（20 个科目）+ 359 道竞赛题，37 本教材/讲义知识库，每题必带出处，每轮至少 3 道题。",
+        "en": "Two things most tutors lack: one profile that follows you across devices (nickname + password), and opt-in anonymized knowledge-point sharing. 5664 past-paper questions across 20 subjects + 359 competition problems, 37 textbooks/notes, at least 3 problems per reply, every problem cited."
       },
       "icon": "./icons/bupt-math-tutor.svg",
       "author": "Mithrandir-s",
@@ -27,8 +27,8 @@
       },
       "versions": [
         {
-          "version": "3.22.0",
-          "publishTimestamp": 1796831394,
+          "version": "3.22.1",
+          "publishTimestamp": 1796832104,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
