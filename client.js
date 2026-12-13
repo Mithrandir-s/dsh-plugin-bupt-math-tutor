@@ -150,6 +150,9 @@ window.__ModuleLoader__.load({
         openPanel: "导出学习档案快照",
         reload: "重新读取",
         loading: "正在读取档案…",
+        figs: "解题配图",
+        figsHint: "点图放大",
+        close: "关闭",
       },
       en: {
         tab: "Study Profile",
@@ -191,6 +194,9 @@ window.__ModuleLoader__.load({
         openPanel: "Export a snapshot",
         reload: "Refresh",
         loading: "Loading…",
+        figs: "Figures",
+        figsHint: "Click to enlarge",
+        close: "Close",
       },
     };
 
@@ -538,6 +544,86 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /* 右侧「解题配图」栏：对话过程中生成的图（math_visualize 落盘的 PNG）
+       直接贴在页面右缘，点图放大；不占对话正文，也不依赖面板。 */
+    function figureRail(t) {
+      useTheme();
+      var st = useState([]); var figs = st[0]; var setFigs = st[1];
+      var op = useState(-1); var open = op[0]; var setOpen = op[1];
+
+      useEffect(function () {
+        var alive = true;
+        function tick() {
+          getJson("api/summary")
+            .then(function (d) { if (alive) setFigs(((d && d.figures) || []).slice(0, 4)); })
+            .catch(function () { /* 未登录/面板未就绪时静默 */ });
+        }
+        tick();
+        var iv = setInterval(tick, 20000);
+        function onFocus() { tick(); }
+        window.addEventListener("focus", onFocus);
+        document.addEventListener("visibilitychange", onFocus);
+        return function () {
+          alive = false;
+          clearInterval(iv);
+          window.removeEventListener("focus", onFocus);
+          document.removeEventListener("visibilitychange", onFocus);
+        };
+      }, []);
+
+      if (!figs.length) return null;
+
+      var rail = {
+        position: "fixed", right: "10px", top: "46%", transform: "translateY(-50%)",
+        zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", gap: "8px",
+        padding: "10px 8px", borderRadius: "14px", background: C.bg,
+        border: "1px solid " + C.border, boxShadow: "0 8px 24px rgba(0,0,0,.18)",
+        maxHeight: "70vh", overflowY: "auto",
+      };
+      var thumbBox = {
+        width: "84px", height: "84px", borderRadius: "10px", overflow: "hidden",
+        border: "1px solid " + C.border, cursor: "pointer", background: "#ffffff",
+        display: "flex", alignItems: "center", justifyContent: "center",
+      };
+      var lightbox = {
+        position: "fixed", inset: 0, zIndex: 90, background: "rgba(2,6,23,.82)",
+        display: "flex", alignItems: "center", justifyContent: "center", cursor: "zoom-out",
+      };
+
+      return h("div", null,
+        h("div", { style: rail },
+          text({ fontSize: "11px", fontWeight: 700, color: C.text }, t("figs")),
+          figs.map(function (f, i) {
+            return h("div", { key: f.name || i, style: { display: "flex", flexDirection: "column", gap: "2px", alignItems: "center" } },
+              h("div", { style: thumbBox, onClick: function () { setOpen(i); }, title: f.name },
+                h("img", {
+                  src: url("api/figure?name=" + encodeURIComponent(f.name)),
+                  alt: f.name,
+                  style: { width: "100%", height: "100%", objectFit: "cover", display: "block" },
+                })
+              ),
+              text({ fontSize: "10px", color: C.soft }, t("figsHint"))
+            );
+          })
+        ),
+        open >= 0 && figs[open]
+          ? h("div", { style: lightbox, onClick: function () { setOpen(-1); } },
+              h("div", { style: { display: "flex", flexDirection: "column", gap: "8px", alignItems: "flex-end" }, onClick: function (e) { e.stopPropagation(); } },
+                h("img", {
+                  src: url("api/figure?name=" + encodeURIComponent(figs[open].name)),
+                  alt: figs[open].name,
+                  style: { maxWidth: "90vw", maxHeight: "84vh", borderRadius: "10px", background: "#fff", display: "block" },
+                }),
+                h("div", {
+                  style: { padding: "6px 12px", borderRadius: "8px", background: "rgba(255,255,255,.14)", color: "#fff", cursor: "pointer", fontSize: "13px" },
+                  onClick: function () { setOpen(-1); },
+                }, t("close"))
+              )
+            )
+          : null
+      );
+    }
+
     function apply(ctx) {
       try { ctx.locale.register(NS, COPY); } catch { /* 旧版本忽略 */ }
       var t = typeof ctx.locale.bind === "function" ? ctx.locale.bind(NS) : function (key) { return COPY.zh[key]; };
@@ -560,6 +646,7 @@ window.__ModuleLoader__.load({
       mount("conversation.view", { name: "conversation.view", id: "bupt-math-profile", order: 40, label: function () { return t("tab"); }, locale: NS }, panel);
       mount("settings.section", { name: "settings.section", id: "bupt-math-tutor", order: 120, label: function () { return t("section"); }, locale: NS }, panel);
       mount("plugins.bundle.config", { name: "plugins.bundle.config", key: "dsh-plugin-bupt-math-tutor", locale: NS }, panel);
+      mount("shell.overlay", { name: "shell.overlay", id: "bupt-math-figures" }, function () { return figureRail(t); });
     }
 
     exports.apply = apply;
