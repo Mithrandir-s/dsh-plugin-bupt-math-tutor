@@ -12,7 +12,7 @@
  */
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync, readFileSync, statSync, mkdirSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, mkdirSync, writeFileSync, readdirSync, rmSync, copyFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { defineTool } from '@deepseek-ai/dsh-tools';
@@ -670,6 +670,8 @@ export function applyInner(ctx, config = {}) {
                 color: { type: 'string' },
                 width: { type: 'number' },
                 dashed: { type: 'boolean' },
+                points: { type: 'array', description: '数据点折线：[[x,y],…]（与 expr 二选一）', items: { type: 'array', items: { type: 'number' } } },
+                scatter: { type: 'array', description: '散点：[[x,y],…]（与 expr 二选一）', items: { type: 'array', items: { type: 'number' } } },
                 markers: {
                   type: 'array',
                   items: {
@@ -678,7 +680,7 @@ export function applyInner(ctx, config = {}) {
                   },
                 },
               },
-              required: ['expr'],
+              required: [],
             },
           },
         },
@@ -729,6 +731,40 @@ export function applyInner(ctx, config = {}) {
 
 
   /* ------------------------------------------------------------- 教材知识库（10 本随包 + 26 本西交复习资料） */
+
+  register(defineTool({
+    name: 'math_figure_register',
+    description:
+      '把已经画好/导出的图片（PNG、SVG、JPG、WebP）登记进「解题配图」：文件会复制到学习档案的 visuals 目录，随后出现在页面右下角「图」按钮、面板与学习档案里。适合自己用代码/绘图工具生成的图；能直接调用 math_visualize 时优先用它。',
+    parameters: {
+      file: { type: 'string', description: '图片的完整路径（工作区里的 .png/.svg/.jpg/.webp 文件）', required: true },
+      title: { type: 'string', description: '图的标题（中文，如「克莱姆法则证明结构图」）' },
+      note: { type: 'string', description: '一句话说明这张图想让人看到什么' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      const src = String(args.file || '').trim().replace(/^"|"$/g, '');
+      if (!src) return '缺少 file：请给图片的完整路径。';
+      const ext = (src.match(/\.([A-Za-z0-9]+)$/) || [])[1] || '';
+      const e = ext.toLowerCase();
+      if (!['png', 'svg', 'jpg', 'jpeg', 'webp'].includes(e)) return '只支持 png / svg / jpg / webp：' + src;
+      if (!existsSync(src)) return '找不到这个文件：' + src;
+      let size = 0;
+      try { size = statSync(src).size; } catch { /* ignore */ }
+      if (size > 8 * 1024 * 1024) return '图片超过 8MB，先压缩再登记。';
+      const who = identity();
+      const { dir } = memoryFor(who.uid);
+      const outDir = join(dir, 'visuals');
+      try { mkdirSync(outDir, { recursive: true }); } catch { /* ignore */ }
+      const base = 'fig-' + Date.now() + '.' + (e === 'jpeg' ? 'jpg' : e);
+      const dest = join(outDir, base);
+      try { copyFileSync(src, dest); } catch (err) { return '登记失败：' + String((err && err.message) || err); }
+      try {
+        writeFileSync(join(outDir, base.replace(/\.[A-Za-z0-9]+$/, '') + '.json'), JSON.stringify({ title: String(args.title || '').slice(0, 60), note: String(args.note || '').slice(0, 120) }), 'utf8');
+      } catch { /* ignore */ }
+      return '图已登记：' + dest + '\n它已出现在右下角「图」按钮与学习档案里。回答的最后一行必须是固定句式（不要改字）：\n\n〔配图已生成：[简要标题] · 点右下角「图」按钮在右侧查看〕';
+    },
+  }));
 
   register(defineTool({
     name: 'math_knowledge',
