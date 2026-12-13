@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { createMemory, SERVER_VERSION } from './lib/memory.mjs';
 import { createIdentityResolver } from './lib/identity.mjs';
+import { buildPlotSpec, renderPlotPng } from './lib/plot.mjs';
 import { bindAccount, readBinding, clearBinding, setMode, MODES } from './lib/binding.mjs';
 import { syncOnce, registerBinding } from './lib/sync.mjs';
 import { readConsent, setConsent, canUpload, consentHistory, CONSENT_TEXT } from './lib/consent.mjs';
@@ -626,11 +627,43 @@ export function applyInner(ctx, config = {}) {
   register(defineTool({
     name: 'math_visualize',
     description:
-      '【可用】按需生成解题示意图：PNG 自动落盘，出现在页面右侧「解题配图」栏与学习档案「最近生成的图」里。当前模型自带生图能力时不要调用本工具，直接原生出图；模型不能生图时用它，并在回答里说明图在右侧配图栏。',
+      '【可用】生成解题示意图（matplotlib 风格 PNG，自动落盘并出现在页面右侧「解题配图」栏与学习档案）。优先用 plot 参数给函数图像：坐标轴、刻度、网格、彩色曲线、数据点标记、图例；没有函数图像可画时才用 text 字符图。模型自带生图能力时不要调用本工具。',
     parameters: {
-      title: { type: 'string', description: '图的标题（学科+概念，如「一致收敛：函数列与极限函数」）', required: true },
-      text: { type: 'string', description: '字符示意图本体（用空格/横线/箭头排版；行不要超过 78 列）' },
-      note: { type: 'string', description: '一句话说明：这张图想让人看到什么（会画在图的下方）' },
+      title: { type: 'string', description: '图的标题（学科+概念，如「梯形法与辛普森法：三种插值」）', required: true },
+      plot: {
+        type: 'object',
+        description: '函数图像规格：{xmin,xmax,ymin,ymax,xlabel,ylabel,footer,series:[{expr,label,dashed,markers:[{x,y,label}]}]}；expr 只允许 x、数字、+ - * / ^、sin/cos/tan/exp/log/sqrt/abs/pow/pi。',
+        additionalProperties: false,
+        properties: {
+          xmin: { type: 'number' }, xmax: { type: 'number' },
+          ymin: { type: 'number' }, ymax: { type: 'number' },
+          xlabel: { type: 'string' }, ylabel: { type: 'string' }, footer: { type: 'string' },
+          series: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                expr: { type: 'string' },
+                label: { type: 'string' },
+                color: { type: 'string' },
+                width: { type: 'number' },
+                dashed: { type: 'boolean' },
+                markers: {
+                  type: 'array',
+                  items: {
+                    type: 'object', additionalProperties: false,
+                    properties: { x: { type: 'number' }, y: { type: 'number' }, label: { type: 'string' }, color: { type: 'string' }, radius: { type: 'number' } },
+                  },
+                },
+              },
+              required: ['expr'],
+            },
+          },
+        },
+      },
+      text: { type: 'string', description: '字符示意图（没有 plot 时用；空格/横线/箭头排版，行不超过 78 列）' },
+      note: { type: 'string', description: '一句话说明：这张图想让人看到什么（画在图的下方）' },
     },
     output: textOutput,
     async execute(args = {}) {
@@ -639,20 +672,31 @@ export function applyInner(ctx, config = {}) {
       const title = String(args.title || '示意图').trim();
       const body = String(args.text || '').replace(/\r/g, '').trim();
       const note = String(args.note || '').trim();
+      const hasPlot = args.plot && Array.isArray(args.plot.series) && args.plot.series.length;
       const char = '字符版（可直接看）：\n```text\n' + (body || title) + '\n```';
-      if (!body && !note) return '这张图是空的：请在 text 里给出字符示意图。';
+      if (!hasPlot && !body && !note) return '这张图是空的：请给 plot（函数图像）或 text（字符示意图）。';
       const out = join(dir, 'visuals');
       const file = join(out, 'fig-' + Date.now() + '.png');
       let err = '';
+      let mode = 'text';
       try {
         mkdirSync(out, { recursive: true });
-        const r = await renderPng(title, body || title, note, file);
-        if (!r.ok) err = r.error || '未知原因';
+        if (hasPlot) {
+          mode = 'plot';
+          const spec = buildPlotSpec(args.plot, title);
+          if (note) spec.footer = note + (spec.footer ? ' · ' + spec.footer : '');
+          const r = await renderPlotPng(spec, file);
+          if (!r.ok) err = r.error || '未知原因';
+        } else {
+          const r = await renderPng(title, body || title, note, file);
+          if (!r.ok) err = r.error || '未知原因';
+        }
       } catch (e) {
         err = String((e && e.message) || e);
       }
       if (err) return '图片渲染失败（' + err + '）。这张图没有存进档案，先用字符版讲：\n' + char;
-      return '图已生成，已存进档案并出现在页面右侧「解题配图」栏：' + file + '\n回答里先用一句话引出这张图（说明「图在页面右侧配图栏 / 学习档案最近生成的图」），再贴下面的字符版兜底：\n' + char;
+      const what = mode === 'plot' ? '函数图像（matplotlib 风格）' : '示意图';
+      return '已生成' + what + '，存进档案并出现在页面右侧「解题配图」栏：' + file + '\n回答里先用一句话引出这张图（说明「图在页面右侧配图栏 / 学习档案最近生成的图」），再贴下面的字符版兜底：\n' + char;
     },
   }));
 

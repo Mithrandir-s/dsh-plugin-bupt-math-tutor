@@ -590,39 +590,55 @@ window.__ModuleLoader__.load({
 
       if (!figs.length) return null;
 
-      var rail = {
-        position: "fixed", right: "10px", top: "46%", transform: "translateY(-50%)",
-        zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", gap: "8px",
-        padding: "10px 8px", borderRadius: "14px", background: C.bg,
-        border: "1px solid " + C.border, boxShadow: "0 8px 24px rgba(0,0,0,.18)",
-        maxHeight: "70vh", overflowY: "auto",
+      var opn = useState(false); var expanded = opn[0]; var setExpanded = opn[1];
+
+      // 收起时只留一个小圆钮（不挡官方右缘按钮）；展开后只放图，不放任何对话文字。
+      var dock = {
+        position: "fixed", right: "12px", bottom: "96px", zIndex: 60,
+        display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px",
       };
-      var thumbBox = {
-        width: "84px", height: "84px", borderRadius: "10px", overflow: "hidden",
-        border: "1px solid " + C.border, cursor: "pointer", background: "#ffffff",
-        display: "flex", alignItems: "center", justifyContent: "center",
+      var fab = {
+        width: "40px", height: "40px", borderRadius: "12px", border: "1px solid " + C.border,
+        background: C.bg, color: C.text, cursor: "pointer", boxShadow: "0 6px 18px rgba(0,0,0,.2)",
+        display: "flex", alignItems: "center", justifyContent: "center", fontSize: "15px", position: "relative",
+      };
+      var panel = {
+        width: "164px", maxHeight: "56vh", overflowY: "auto", padding: "8px",
+        borderRadius: "12px", background: C.bg, border: "1px solid " + C.border,
+        boxShadow: "0 10px 28px rgba(0,0,0,.24)", display: "flex", flexDirection: "column", gap: "6px",
+      };
+      var thumb = {
+        width: "70px", height: "58px", borderRadius: "8px", overflow: "hidden", cursor: "zoom-in",
+        border: "1px solid " + C.border, background: "#ffffff",
       };
       var lightbox = {
         position: "fixed", inset: 0, zIndex: 90, background: "rgba(2,6,23,.82)",
         display: "flex", alignItems: "center", justifyContent: "center", cursor: "zoom-out",
       };
 
-      return h("div", null,
-        h("div", { style: rail },
-          text({ fontSize: "11px", fontWeight: 700, color: C.text }, t("figs")),
-          figs.map(function (f, i) {
-            return h("div", { key: f.name || i, style: { display: "flex", flexDirection: "column", gap: "2px", alignItems: "center" } },
-              h("div", { style: thumbBox, onClick: function () { setOpen(i); }, title: f.name },
-                h("img", {
-                  src: url("api/figure?name=" + encodeURIComponent(f.name)),
-                  alt: f.name,
-                  style: { width: "100%", height: "100%", objectFit: "cover", display: "block" },
-                })
+      return h("div", { style: dock },
+        expanded
+          ? h("div", { style: panel },
+              h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between" } },
+                text({ fontSize: "11px", fontWeight: 700, color: C.text }, t("figs")),
+                h("div", { onClick: function () { setExpanded(false); }, style: { cursor: "pointer", color: C.soft, fontSize: "14px", padding: "0 2px" }, title: t("close") }, "×")
               ),
-              text({ fontSize: "10px", color: C.soft }, t("figsHint"))
-            );
-          })
-        ),
+              h("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
+                figs.map(function (f, i) {
+                  return h("div", { key: f.name || i, style: thumb, title: f.name, onClick: function () { setOpen(i); } },
+                    h("img", {
+                      src: url("api/figure?name=" + encodeURIComponent(f.name)),
+                      alt: f.name,
+                      style: { width: "100%", height: "100%", objectFit: "cover", display: "block" },
+                    })
+                  );
+                })
+              )
+            )
+          : null,
+        h("div", {
+          style: fab, title: t("figs"), onClick: function () { setExpanded(!expanded); },
+        }, "图", figs.length > 1 ? h("span", { style: { position: "absolute", top: "-4px", right: "-4px", minWidth: "16px", height: "16px", borderRadius: "8px", background: C.accent, color: "#fff", fontSize: "10px", lineHeight: "16px", textAlign: "center", padding: "0 3px" } }, String(figs.length)) : null),
         open >= 0 && figs[open]
           ? h("div", { style: lightbox, onClick: function () { setOpen(-1); } },
               h("div", { style: { display: "flex", flexDirection: "column", gap: "8px", alignItems: "flex-end" }, onClick: function (e) { e.stopPropagation(); } },
