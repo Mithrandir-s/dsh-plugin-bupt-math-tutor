@@ -626,7 +626,7 @@ export function applyInner(ctx, config = {}) {
   register(defineTool({
     name: 'math_visualize',
     description:
-      '【已下线 · 暂不上线】图形化图像解答暂未上线、短期内不会开放：不要调用本工具、不要向学生承诺直接出图；需要图时用等宽字符图（```text）讲解。',
+      '【可用】按需生成解题示意图：PNG 自动落盘，出现在页面右侧「解题配图」栏与学习档案「最近生成的图」里。当前模型自带生图能力时不要调用本工具，直接原生出图；模型不能生图时用它，并在回答里说明图在右侧配图栏。',
     parameters: {
       title: { type: 'string', description: '图的标题（学科+概念，如「一致收敛：函数列与极限函数」）', required: true },
       text: { type: 'string', description: '字符示意图本体（用空格/横线/箭头排版；行不要超过 78 列）' },
@@ -652,7 +652,7 @@ export function applyInner(ctx, config = {}) {
         err = String((e && e.message) || e);
       }
       if (err) return '图片渲染失败（' + err + '）。这张图没有存进档案，先用字符版讲：\n' + char;
-      return '图已生成，已存进这位学生的学习档案：' + file + '\n学生查看方式：任意对话顶部的「学习档案」→「最近生成的图」。回答里先用一句话引出这张图，再贴下面的字符版兜底：\n' + char;
+      return '图已生成，已存进档案并出现在页面右侧「解题配图」栏：' + file + '\n回答里先用一句话引出这张图（说明「图在页面右侧配图栏 / 学习档案最近生成的图」），再贴下面的字符版兜底：\n' + char;
     },
   }));
 
