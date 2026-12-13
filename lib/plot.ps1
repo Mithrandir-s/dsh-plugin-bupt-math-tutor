@@ -1,4 +1,4 @@
-﻿param(
+param(
   [Parameter(Mandatory=$true)][string]$SpecFile,
   [Parameter(Mandatory=$true)][string]$Out
 )
@@ -60,12 +60,21 @@ foreach ($s in $spec.series) {
   if ($pts.Count -ge 2) { $g.DrawLines($pen, $pts.ToArray()) }
 }
 
-# 数据点与注记
+# 数据点与注记（标注自动错开，靠右时向左展开，避免压线/被裁）
+$mi = 0
 foreach ($m in $spec.markers) {
   $mb = New-Object System.Drawing.SolidBrush (Hex $m.color)
   $rad = if ($m.radius) { [float]$m.radius } else { 5.0 }
   $g.FillEllipse($mb, [float]($m.x - $rad), [float]($m.y - $rad), [float]($rad*2), [float]($rad*2))
-  if ($m.label) { $g.DrawString([string]$m.label, $fontFoot, $textBrush, [float]($m.x + 7), [float]($m.y - 20)) }
+  if ($m.label) {
+    $lw = [float]($g.MeasureString([string]$m.label, $fontFoot).Width)
+    $lx = if (($m.x + 8 + $lw) -gt ($X1 - 4)) { [float]($m.x - $lw - 8) } else { [float]($m.x + 8) }
+    $dy = if ($mi % 2 -eq 0) { -22 } else { 8 }
+    $ly2 = [float]($m.y + $dy)
+    if ($ly2 -lt ($Y1 + 2)) { $ly2 = [float]($m.y + 10) }
+    $g.DrawString([string]$m.label, $fontFoot, $textBrush, $lx, $ly2)
+  }
+  $mi++
 }
 
 # 图例（右上角，逐个 series 的 label）
