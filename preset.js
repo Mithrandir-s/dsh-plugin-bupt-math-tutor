@@ -19,6 +19,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools';
 import { createMemory, SERVER_VERSION } from './lib/memory.mjs';
 import { createIdentityResolver } from './lib/identity.mjs';
 import { buildPlotSpec, renderPlotPng } from './lib/plot.mjs';
+import { detectModelImage, imagePolicyLine } from './lib/model-image.mjs';
 import { bindAccount, readBinding, clearBinding, setMode, MODES } from './lib/binding.mjs';
 import { syncOnce, registerBinding } from './lib/sync.mjs';
 import { readConsent, setConsent, canUpload, consentHistory, CONSENT_TEXT } from './lib/consent.mjs';
@@ -625,6 +626,26 @@ export function applyInner(ctx, config = {}) {
   }
 
   register(defineTool({
+    name: 'math_model_capability',
+    description:
+      '查询当前模型是否自带图像生成能力——自带就让模型原生出图；不自带就调用 math_visualize 兜底。回答需要配图前若不确定，先调用本工具。',
+    parameters: {},
+    output: textOutput,
+    async execute() {
+      const cap = detectModelImage({ dir: dataRoot() });
+      return [
+        '原生图像生成：' + (cap.native ? '是' : '否'),
+        '模型：' + (cap.model || '未识别'),
+        '判定来源：' + cap.source,
+        '理由：' + cap.reason,
+        cap.native
+          ? '出图方式：直接在回答里生成并输出图片；生成失败再调用 math_visualize（force=true）兜底。'
+          : '出图方式：调用 math_visualize（函数图像用 plot，流程/结构用 text）；禁止用 ```text 字符画代替。',
+      ].join('\n');
+    },
+  }));
+
+  register(defineTool({
     name: 'math_visualize',
     description:
       '【可用】生成解题示意图（matplotlib 风格 PNG，自动落盘并出现在页面右侧「解题配图」栏与学习档案）。优先用 plot 参数给函数图像：坐标轴、刻度、网格、彩色曲线、数据点标记、图例；没有函数图像可画时才用 text 字符图。模型自带生图能力时不要调用本工具。',
@@ -664,9 +685,15 @@ export function applyInner(ctx, config = {}) {
       },
       text: { type: 'string', description: '字符示意图（没有 plot 时用；空格/横线/箭头排版，行不超过 78 列）' },
       note: { type: 'string', description: '一句话说明：这张图想让人看到什么（画在图的下方）' },
+      force: { type: 'boolean', description: '当前模型自带图像生成时，仍强制用本工具兜底（一般不用）' },
     },
     output: textOutput,
     async execute(args = {}) {
+      const cap = detectModelImage({ dir: dataRoot() });
+      if (cap.native && !args.force) {
+        return '当前模型（' + (cap.model || '未知') + '）自带图像生成，按策略应直接在回答里生成图片，不要用本工具重复画。' +
+          '如果这次原生出图失败、或你确实需要用插件兜底，再调用一次并传 force=true。';
+      }
       const who = identity();
       const { dir } = memoryFor(who.uid);
       const title = String(args.title || '示意图').trim();
@@ -916,6 +943,7 @@ export function applyInner(ctx, config = {}) {
           '本文件随安装包发布，每轮重新读取；**它优先于本对话历史里的任何旧格式**——',
           '如果这个对话跨过一次更新，从本轮回答开始按下面的规则来，历史里不合规的写法不再沿用（学生的画像与错题记录不受影响）。',
           rules,
+          imagePolicyLine(dataRoot()),
         ].join('\n');
       },
     });
