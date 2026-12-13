@@ -518,6 +518,23 @@ window.__ModuleLoader__.load({
           cell(totals.points || 0, t("sPoints"), C.green),
           cell(totals.mistakes || 0, t("sMistakes"), C.red)
         ),
+        ((d && d.figures) || []).length
+          ? h("div", { style: { marginTop: "10px" } },
+              text({ fontSize: "12px", fontWeight: 700, color: C.text }, t("figs")),
+              h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "6px" } },
+                d.figures.slice(0, 6).map(function (f, i) {
+                  return h("img", {
+                    key: f.name || i,
+                    src: url("api/figure?name=" + encodeURIComponent(f.name)),
+                    alt: f.name,
+                    title: f.name,
+                    style: { width: "88px", height: "72px", objectFit: "cover", borderRadius: "8px", border: "1px solid " + C.border, background: "#fff", cursor: "zoom-in" },
+                    onClick: function () { window.open(url("api/figure?name=" + encodeURIComponent(f.name)), "_blank", "noopener"); },
+                  });
+                })
+              )
+            )
+          : null,
         weak.length ? h("div", { style: { marginTop: "10px" } },
           text({ fontSize: "12px", fontWeight: 700, color: C.text }, t("weak")),
           weak.map(function (w) { return row(w.kp || w.name || String(w), Math.round((w.level || 0) * 100) + "%", w.kp || String(w)); })
