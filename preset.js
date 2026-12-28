@@ -35,6 +35,7 @@ import {
 import { peerStatsPath, loadPeerInsights, remindersFor, topErrors, peerHeadline } from './lib/insights.mjs';
 import { todayKey, stripAnswer, dailyQuestions, countDailyDone, loadBank } from './lib/daily.mjs';
 import { searchKnowledge, knowledgeStats, listBooks } from './lib/knowledge.mjs';
+import { searchExercises, exercisesStats } from './lib/exercises.mjs';
 import { checkUpdate, readNotice, noticeLine } from './lib/updates.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -794,6 +795,34 @@ export function applyInner(ctx, config = {}) {
     },
   }));
 
+
+  register(defineTool({
+    name: 'math_exercise_search',
+    description:
+      '检索独立习题库：全部教材/讲义/复习资料中抽出的例题、练习题、思考题（共 6,504 道，来自 42 本资料，data/exercises.json）。这些题与试卷真题同等级参考价值：出题/讲解时引用它们必须带标准出处，格式：【《书名》习题X-X 第N题·原题】或【《书名》例N·原题】；有解的题目可带完整解答。q 传关键词/考点；book 限定书名；no 传题号（如 3）；kind 可为 example/exercise/thinking/review。',
+    parameters: {
+      q: { type: 'string', description: '关键词或考点（如「拉格朗日」「特征值」「分部积分」）' },
+      book: { type: 'string', description: '可选：书名关键词（如「高等数学（第八版）上册」「王宏钰」）' },
+      no: { type: 'string', description: '可选：题号（如 "3"、"例1"）' },
+      kind: { type: 'string', description: '可选：example 例题 / exercise 习题 / thinking 思考题 / review 资料题' },
+      limit: { type: 'number', description: '返回条数，默认 6，最多 20' },
+    },
+    output: textOutput,
+    async execute(args = {}) {
+      const st = exercisesStats();
+      if (!st.count) return '习题库为空（data/exercises.json 未随包发布）。';
+      const r = searchExercises({ q: args.q, book: args.book, no: args.no, kind: args.kind, limit: args.limit || 6 });
+      if (!r.items.length) return '独立习题库（共 ' + st.count + ' 题）里没有检索到匹配「' + (args.q || '') + '」的题目。换个关键词或书名再试。';
+      const KIND = { example: '例题', exercise: '习题', thinking: '思考题', review: '资料题' };
+      const head = '独立习题库：' + st.count + ' 题（教材/讲义/复习资料），命中 ' + r.total + '，取前 ' + r.items.length + ' 题。引用时务必写全出处：';
+      return [head, ...r.items.map((x, i) => [
+        '',
+        String(i + 1) + '. ' + '【' + x.book + (x.section ? ' · ' + x.section : '') + (x.no ? ' 第' + x.no + '题' : '') + ' · ' + (KIND[x.kind] || x.kind) + '·原题】',
+        x.stem.slice(0, 900),
+        x.solution ? ('   解答：' + x.solution.slice(0, 900)) : '',
+      ].filter(Boolean).join('\n'))].join('\n');
+    },
+  }));
 
   /* ------------------------------------------------------------- 跨用户学情（发布者汇总） */
 

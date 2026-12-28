@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-bupt-math-tutor",
-  "version": "3.28.1",
+  "version": "3.29.0",
   "description": "两个别处没有的能力：①「昵称 + 密码」认人——换电脑、换账号、开新对话都接回同一份学习档案；②脱敏互助——同意后只把课程/知识点/卡点交给开发者，GitHub 上只有代号（不愿分享就一条不传）。内置 6766 道真题 + 359 道竞赛题，42 本教材/讲义知识库，每轮至少 3 道题。",
   "type": "module",
   "license": "MIT",
@@ -36,6 +36,7 @@
     "data/comp.json",
     "data/knowledge.json",
     "data/knowledge-extra.json",
+    "data/exercises.json",
     "locale/*.json",
     "docs",
     "icon.svg",
@@ -44,7 +45,8 @@
     "使用说明.md",
     "安装及使用教程.md",
     "LICENSE",
-    "更新日志.md"
+    "更新日志.md",
+    "lib/exercises.mjs"
   ],
   "dsh": {
     "bundle": {

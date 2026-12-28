@@ -27,7 +27,7 @@
       },
       "versions": [
         {
-          "version": "3.28.1",
+          "version": "3.29.0",
           "publishTimestamp": 1798173051,
           "source": {
             "type": "git",
@@ -36,7 +36,8 @@
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
-          }
+          },
+          "published": 1798458878
         },
         {
           "version": "3.9.0",
