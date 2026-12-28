@@ -799,7 +799,7 @@ export function applyInner(ctx, config = {}) {
   register(defineTool({
     name: 'math_exercise_search',
     description:
-      '检索独立习题库：全部教材/讲义/复习资料中抽出的例题、练习题、思考题（共 7,515 道，来自 42 本资料，data/exercises.json）。这些题与试卷真题同等级参考价值：出题/讲解时引用它们必须带标准出处，格式：【《书名》习题X-X 第N题·原题】或【《书名》例N·原题】；有解的题目可带完整解答。q 传关键词/考点；book 限定书名；no 传题号（如 3）；kind 可为 example/exercise/thinking/review。',
+      '检索独立习题库：全部教材/讲义/复习资料中抽出的例题、练习题、思考题（共 7,568 道，来自 42 本资料，data/exercises.json）。这些题与试卷真题同等级参考价值：出题/讲解时引用它们必须带标准出处，格式：【《书名》习题X-X 第N题·原题】或【《书名》例N·原题】；有解的题目可带完整解答。q 传关键词/考点；book 限定书名；no 传题号（如 3）；kind 可为 example/exercise/thinking/review。',
     parameters: {
       q: { type: 'string', description: '关键词或考点（如「拉格朗日」「特征值」「分部积分」）' },
       book: { type: 'string', description: '可选：书名关键词（如「高等数学（第八版）上册」「王宏钰」）' },
