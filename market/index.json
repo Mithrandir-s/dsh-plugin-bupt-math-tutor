@@ -32,7 +32,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "c53665ecbdd458890af8cac88e11353ed5d43f1e"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
@@ -40,252 +40,252 @@
           "published": 1798508107
         },
         {
-          "version": "3.9.0",
+          "version": "3.31.0",
           "publishTimestamp": 1796379868,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "6df41be8539f339bf693d31f0cc96280446e75eb"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "3.8.8",
+          "version": "3.31.0",
           "publishTimestamp": 1796378667,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "680a4333f9d1197b3daa0f0c18f7dee2064a0217"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "3.8.7",
+          "version": "3.31.0",
           "publishTimestamp": 1796378667,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "680a4333f9d1197b3daa0f0c18f7dee2064a0217"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "3.8.6",
+          "version": "3.31.0",
           "publishTimestamp": 1796378427,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "358bc22e10ffe8c323f0b7334edff24d2a3a7cc1"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "3.8.5",
+          "version": "3.31.0",
           "publishTimestamp": 1796377675,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "5ceef4298867eca46dedc500968ff46940587007"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "3.8.4",
+          "version": "3.31.0",
           "publishTimestamp": 1796377176,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "9c8c901384d08981a13f630413cf8857f98a8b49"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "3.8.3",
+          "version": "3.31.0",
           "publishTimestamp": 1796376987,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "91ef4389c5cfede92259ef91ca57acd7048422e9"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "3.8.2",
+          "version": "3.31.0",
           "publishTimestamp": 1796376031,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "1ec2e03538dab2194d7d76016fba6bbe0325c11c"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "3.8.1",
+          "version": "3.31.0",
           "publishTimestamp": 1796375595,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "d9c628a648d44e8f347a3bcd1a47e45c0370ace9"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "3.8.0",
+          "version": "3.31.0",
           "publishTimestamp": 1796374935,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "61f382ee2c519622ebf885bbcf5d6c6bb39cb909"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "3.2.0",
+          "version": "3.31.0",
           "publishTimestamp": 1796349200,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "a25178d5e07ca39c43a35167d949e88dfc6139aa"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "2.9.0",
+          "version": "3.31.0",
           "publishTimestamp": 1796334906,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "d32a69a1811b91db2530ea10c2848a4ac054b5d8"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "2.8.2",
+          "version": "3.31.0",
           "publishTimestamp": 1796334265,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "9602ef99b470f55759902d8926dd0207996cff68"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "2.8.1",
+          "version": "3.31.0",
           "publishTimestamp": 1796333194,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "54c7dd613e665dfba134bb714033902cd28216dd"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "2.8.0",
+          "version": "3.31.0",
           "publishTimestamp": 1796332666,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "26e3c42861ef56522929813c8d43ef727cdc36c6"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "2.7.5",
+          "version": "3.31.0",
           "publishTimestamp": 1796331503,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "e66d0c5532d53a5080ad3ecccad6ecfacfacde18"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "2.7.4",
+          "version": "3.31.0",
           "publishTimestamp": 1796330462,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "d14d6a21a52effd90c3e2c19d86c13b0a2f28f31"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "2.7.3",
+          "version": "3.31.0",
           "publishTimestamp": 1796329964,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "a96e9194eecb0f736e698467b4bb84fc1dd5491a"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "2.7.2",
+          "version": "3.31.0",
           "publishTimestamp": 1796328834,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "2a966a401fa75b93443effa99a07ec8576e6f9a1"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "2.7.1",
+          "version": "3.31.0",
           "publishTimestamp": 1796328354,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "942c086fcb4a65af97552e6a6d0d17c780b0e48e"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
           }
         },
         {
-          "version": "2.7.0",
+          "version": "3.31.0",
           "publishTimestamp": 1796328108,
           "source": {
             "type": "git",
             "url": "https://github.com/Mithrandir-s/dsh-plugin-bupt-math-tutor.git",
-            "commit": "3cb47caace581da1df2f06d4e6f0958e3608c8e9"
+            "commit": "843cdbd805b91ec2bd5d5b7e97e477f5d464e64a"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5"
@@ -295,4 +295,3 @@
     }
   ]
 }
-
